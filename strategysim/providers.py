@@ -2,6 +2,7 @@
 import http.client
 import json
 import os
+import re
 from urllib.parse import quote
 
 from .quarterly import model_adapter
@@ -23,7 +24,26 @@ def post(host, path, headers, body):
         conn.close()
 
 
-def bedrock(model):
+def aws_error(exc, operation=None):
+    """Keep the AWS denial reason while removing common identity details."""
+    response = getattr(exc, "response", {})
+    error = response.get("Error", {})
+    code = error.get("Code", type(exc).__name__)
+    action = operation or getattr(exc, "operation_name", None) or "AWS session"
+    detail = f"{action} failed ({code})"
+    if code in ("AccessDenied", "AccessDeniedException", "UnauthorizedOperation"):
+        message = " ".join(error.get("Message", "").split())
+        message = re.sub(r"arn:[^: ]+:(?:iam|sts)::[^ ]+", "[identity]", message)
+        message = re.sub(r"\b[0-9]{12}\b", "[account]", message)
+        if message:
+            detail += " " + message
+    request = response.get("ResponseMetadata", {}).get("RequestId")
+    if request:
+        detail += f" (request {request})"
+    return detail
+
+
+def bedrock(model, *, session=None, on_usage=None):
     try:
         import boto3
         from botocore.config import Config
@@ -33,16 +53,18 @@ def bedrock(model):
 
     config = Config(retries={"total_max_attempts": 1}, read_timeout=120)
     try:
-        client = boto3.client("bedrock-runtime", config=config)
+        client = (session or boto3).client("bedrock-runtime", config=config)
     except (BotoCoreError, ClientError) as exc:
-        raise ValueError("Check AWS region and credentials") from exc
+        raise ValueError(aws_error(exc, f"Create Bedrock client for {model}")) from exc
 
     def complete(prompt):
         try:
             result = client.converse(modelId=model, inferenceConfig={"maxTokens": 2048},
                                      messages=[{"role": "user", "content": [{"text": prompt}]}])
         except (BotoCoreError, ClientError) as exc:
-            raise ValueError("Bedrock request failed. Check model access and region") from exc
+            raise ValueError(aws_error(exc, f"Converse for {model}")) from exc
+        if on_usage:
+            on_usage(result.get("usage", {}))
         return "".join(block["text"] for block in result["output"]["message"]["content"] if "text" in block)
     return complete
 

@@ -48,7 +48,11 @@ def model_policy(complete):
             "over migration_months. Ready clients share onboarding slots proportionally. "
             "Firm exits remove managed clients and pending migrations. Positive monthly operating "
             "contribution replenishes spending by the reinvest fraction. No terminal pipeline value.\n")
-        return json.loads(complete(prompt + json.dumps(view, allow_nan=False)))
+        reply = complete(prompt + json.dumps(view, allow_nan=False)).strip()
+        lines = reply.splitlines()
+        if len(lines) >= 3 and lines[0].lower() in ("```", "```json") and lines[-1] == "```":
+            reply = "\n".join(lines[1:-1])
+        return json.loads(reply)
     return decide
 
 
@@ -176,7 +180,7 @@ def capacity_sweep(d, limits):
             yield dict(slots=slots, spending=rule, winner="|".join(winners), **gains)
 
 
-def run(d, limits, output, specs, max_calls=0, replay=None):
+def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None):
     calls = len(specs)*((d.months+2)//3)
     if calls > max_calls:
         raise ValueError(f"Up to {calls} model calls required. Set --max-calls explicitly.")
@@ -186,7 +190,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None):
     for name, spec in specs.items():
         if name in policies or not name.isidentifier() or ":" not in spec:
             raise ValueError("Use a unique identifier and provider:model")
-        policies[name] = model_policy(completion(*spec.split(":", 1)))
+        policies[name] = model_policy((connect or completion)(*spec.split(":", 1)))
     if replay is not None:
         if not isinstance(replay, dict) or not replay:
             raise ValueError("Expected saved strategies")
