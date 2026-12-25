@@ -11,7 +11,7 @@ from strategysim.engine import Scenario
 from strategysim.learned import trained
 from strategysim.providers import provider
 from strategysim.quarterly import scripted
-from strategysim.tournament import main, match, score, tournament
+from strategysim.tournament import main, match, classic_score, tournament
 
 
 class TournamentTests(unittest.TestCase):
@@ -22,13 +22,13 @@ class TournamentTests(unittest.TestCase):
 
     def test_identical_companies_tie(self):
         lineup = {i: (i, scripted) for i in self.lineup}
-        rows, _, _ = match(self.scenario, lineup, 42, 4)
+        rows, _, _ = match(self.scenario, lineup, 42, 4, scoring="classic")
         self.assertEqual([r["points"] for r in rows], [62.5] * 3)
 
     def test_loss_and_survival(self):
         rows = [dict(profit=-10, survived=0, mrr_growth=-1, share=0),
                 dict(profit=100, survived=1, mrr_growth=1, share=1)]
-        score(rows)
+        classic_score(rows)
         self.assertEqual([r["points"] for r in rows], [0, 100])
 
     def test_replay_including_quarterly_reports(self):

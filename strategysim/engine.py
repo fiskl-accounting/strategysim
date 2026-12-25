@@ -4,6 +4,7 @@ from math import exp, log, log1p, fsum, isfinite
 from copy import deepcopy
 import random
 
+from .economics import Economics
 from .product import allocation, fit, validate_vector
 
 OUTSIDE = "__outside__"
@@ -70,6 +71,9 @@ class CompanyState:
     active: bool = True
     pipeline: dict[int, float] = field(default_factory=dict)
     capabilities: dict[str, float] = field(default_factory=dict)
+    feature_rd: float = 0
+    technical_debt: float = 0
+    satisfaction: dict[str, float] = field(default_factory=dict)
     releases: dict[int, dict[str, float]] = field(default_factory=dict)
 
 
@@ -83,6 +87,7 @@ class Scenario:
     marketing_elasticity: float = 0.7
     market_shock: float = 0.0
     capability_names: tuple[str, ...] = ()
+    economics: Economics | None = None
 
     @classmethod
     def from_dict(cls, raw):
@@ -92,6 +97,10 @@ class Scenario:
             if not isinstance(data["capability_names"], (list, tuple)):
                 raise ValueError("capability_names must be an array")
             data["capability_names"] = tuple(data["capability_names"])
+        if "economics" in data:
+            if not isinstance(data["economics"], dict):
+                raise ValueError("economics must be an object")
+            data["economics"] = Economics(**data["economics"])
         defaults = {"quality": 0.0} if data.get("capability_names") else {}
         data["companies"] = tuple(Company(**(defaults | x)) for x in data["companies"])
         data["segments"] = tuple(Segment(**x) for x in data["segments"])
@@ -157,6 +166,10 @@ class Engine:
         self.state = {i:CompanyState(c.cash,c.price,fsum(c.capabilities.values())/len(keys) if keys else c.quality, capabilities=dict(c.capabilities)) for i,c in self.companies.items()}
         self.holdings = {s:{OUTSIDE:seg.outside, **{i:c.customers[s] for i,c in self.companies.items()}} for s,seg in self.segments.items()}
 
+        if scenario.economics:
+            for state in self.state.values():
+                state.satisfaction = {sid: .5 for sid in self.segments}
+
     def product_fit(self, company_id, segment_id):
         state = self.state[company_id]
         if not self.scenario.capability_names:
@@ -189,13 +202,16 @@ class Engine:
             for i, state in self.state.items():
                 d = (decisions or {}).get(i)
                 shares = allocation(keys, d.rd_allocation) if d else {}
+                spend = state.feature_rd if self.scenario.economics else (d.rd if d else 0)
                 for key in keys:
                     products.append(dict(month=self.month, company=i, capability=key,
-                                         score=state.capabilities[key], rd_spend=d.rd*shares[key] if d else 0))
+                                         score=state.capabilities[key], rd_spend=spend*shares[key] if d else 0))
                 for sid, holdings in self.holdings.items():
                     row = dict(month=self.month, company=i, segment=sid,
                                fit=self.product_fit(i, sid), customers=holdings[i],
                                mrr=holdings[i]*state.price, active=state.active)
+                    if self.scenario.economics:
+                        row["satisfaction"] = state.satisfaction[sid]
                     if self.has_floors:
                         missing = self.missing_capabilities(i, sid)
                         row.update(eligible=state.active and not missing,
@@ -207,6 +223,7 @@ class Engine:
         """Policy contract: own state and public competitor price/quality/customer estimates only."""
         own = self.state[company_id]
         return {"month":self.month, "own":asdict(own),
+                "economics":asdict(self.scenario.economics) if self.scenario.economics else None,
                 "preferences":{sid:dict(seg.preferences) for sid,seg in self.segments.items()},
                 "market_rules":{sid: {k: deepcopy(getattr(seg, k)) for k in
                                       ("minimum_capabilities", "switching_cost", "referral_source",
@@ -228,6 +245,12 @@ class Engine:
             factor = min(1, max(0, st.cash-c.fixed_cost)/budget) if budget else 0
             decisions[i] = Decision(st.price,c.marketing*factor,c.rd*factor)
         return decisions
+
+    def mean_satisfaction(self, company):
+        weights = {s: h[company] for s, h in self.holdings.items()}
+        total = fsum(weights.values())
+        values = self.state[company].satisfaction
+        return fsum(values[s]*w for s, w in weights.items()) / total if total and values else None
 
     def opening_rows(self):
         return [{"month":self.month, "company":i, "name":c.name, "cash":v.cash,
@@ -254,12 +277,21 @@ class Engine:
         self.month += 1
         ids = sorted(active)
         before = {i:fsum(h[i] for h in self.holdings.values()) for i in self.companies}
+        econ = self.scenario.economics
+        roadmap, burden, reach = {}, {}, {}
         # Mature prior investments before current customers evaluate; current spend cannot improve quality instantly.
         for i in ids:
             v,c,d = self.state[i],self.companies[i],decisions[i]
             v.price = d.price
             due = self.month + self.scenario.rd_delay
-            gain = self.scenario.rd_efficiency * log1p(d.rd / c.rd_scale)
+            roadmap[i] = d.rd
+            if econ:
+                roadmap[i], burden[i] = econ.maintain(v, d.rd, c.rd_scale)
+                v.feature_rd = roadmap[i]
+                reach[i] = econ.marketing(d.marketing, c.marketing_scale)
+            else:
+                reach[i] = log1p(d.marketing / c.marketing_scale)
+            gain = self.scenario.rd_efficiency * log1p(roadmap[i] / c.rd_scale)
             if keys:
                 for key, delta in v.releases.pop(self.month, {}).items():
                     v.capabilities[key] = min(1.0, v.capabilities[key] + delta)
@@ -285,7 +317,7 @@ class Engine:
                 c,v,d = self.companies[i],self.state[i],decisions[i]
                 u[i] = (log(c.awareness[sid])-s.price_sensitivity*log(v.price/s.price_reference)
                         +s.quality_sensitivity*self.product_fit(i, sid)
-                        +self.scenario.marketing_elasticity*log1p(d.marketing/c.marketing_scale))
+                        +self.scenario.marketing_elasticity*reach[i])
             def move(src,dst,count,reason):
                 if count:
                     new[dst]+=count
@@ -297,6 +329,8 @@ class Engine:
                 if origin != OUTSIDE:
                     if origin in vals:
                         vals[origin] += s.switching_bonus-log(self.companies[origin].awareness[sid])
+                        if econ:
+                            vals[origin] += econ.renewal_sensitivity * (self.state[origin].satisfaction[sid] - .5)
                     if s.switching_cost:
                         for j in eligible:
                             if j != origin:
@@ -328,6 +362,12 @@ class Engine:
                 allocate(i,remaining*s.review_rate)
             if abs(fsum(new.values())-population-growth) > max(1e-7,population*1e-12):
                 raise RuntimeError("Customer population not conserved")
+            if econ:
+                for i in ids:
+                    v = self.state[i]
+                    v.satisfaction[sid] = (econ.satisfaction(
+                        v.satisfaction[sid], self.product_fit(i, sid), v.price,
+                        s.price_reference, burden[i]) if new[i] else .5)
             self.holdings[sid] = new
             market = dict(month=self.month, segment=sid, population=population+growth,
                           new_market_entrants=growth)
@@ -346,6 +386,9 @@ class Engine:
             revenue=billable*d.price
             variable=billable*c.unit_cost
             costs=c.fixed_cost+variable+d.marketing+d.rd
+            if econ:
+                support = econ.support_rate * v.technical_debt
+                costs += support
             v.cash=opening_cash+revenue-costs
             if v.cash < 0:
                 v.active=False
@@ -365,6 +408,11 @@ class Engine:
                          "lost":lost,"billed_customers":billable,"revenue":revenue,"fixed_cost":c.fixed_cost,
                          "variable_cost":variable,"marketing":d.marketing,"rd":d.rd,"costs":costs,
                          "profit":revenue-costs,"mrr":closing*d.price,"price":d.price,"quality":v.quality,"active":v.active})
+            if econ:
+                rows[-1].update(technical_debt=v.technical_debt, support_cost=support,
+                                maintenance=d.rd-roadmap[i], feature_rd=roadmap[i],
+                                marketing_lift=self.scenario.marketing_elasticity * reach[i],
+                                satisfaction=self.mean_satisfaction(i))
         for row in market_rows:
             h=self.holdings[row["segment"]]
             row.update(outside=h[OUTSIDE],subscribed=fsum(h[i] for i in self.companies))

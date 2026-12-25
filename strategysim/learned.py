@@ -35,3 +35,6 @@ def policy(weights):
 
 # First highest-scoring candidate from python -m examples.train_ceo
 trained = policy((-0.884, 0.0149, -0.925, -0.1327, -0.8603, -0.8186))
+
+# Same training search under v0.5 economics and magnitude scoring.
+retrained = policy((0.3524, -0.892, 0.7991, 0.5599, 0.749, 0.5957))
