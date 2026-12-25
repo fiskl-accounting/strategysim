@@ -14,3 +14,4 @@ build/
 scenarios/*
 !scenarios/demo.json
 !scenarios/accounting.json
+!scenarios/distribution.json

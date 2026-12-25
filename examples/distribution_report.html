@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StrategySim · Distribution economics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:900px;padding:4vw 20px;background:#f5f7fa;color:#112742;font:16px/1.5 system-ui}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.08;letter-spacing:-.04em;margin:12px 0}
+header{color:#53677f;letter-spacing:.14em;font:bold 12px system-ui}small,p{color:#485c73}
+section{background:white;border:1px solid #dfe6ee;border-radius:16px;padding:clamp(12px,3vw,24px);margin:18px 0}
+.controls{display:flex;flex-wrap:wrap;gap:12px}label{flex:1;font-size:14px;font-weight:600}
+select{display:block;margin-top:6px;width:100%;font:inherit;padding:10px;background:#f6f9fc;border:1px solid #becbdd;border-radius:8px;color:#112742}
+table{width:100%;font-size:clamp(12px,2.3vw,16px);border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:9px 3px;border-bottom:1px solid #e8edf2}td:first-child,th:first-child{text-align:left}
+th:nth-child(2){color:#135cc6}th:nth-child(3){color:#007664}h2{font-size:21px;margin:10px 0}
+svg{width:100%;display:block}button{cursor:pointer;background:none;border:none;color:#135cc6;text-decoration:underline}
+</style>
+<header>STRATEGYSIM &nbsp; / &nbsp; V0.7 &nbsp; · &nbsp; SYNTHETIC EXPERIMENT</header>
+<h1>Direct sales or accounting firms?</h1><p id="intro"></p>
+<section><div class="controls">
+<label>Client uptake<select id="uptake"></select></label>
+<label>Migration time<select id="ramp"></select></label>
+<label>Partner discount<select id="discount"></select></label>
+<button id="reset">Reset</button></div>
+<h2 aria-live="polite" id="result"></h2>
+<small>Cumulative contribution in USD, after acquisition and channel costs</small>
+<svg viewBox="0 0 680 245" role="img" aria-label="Monthly cumulative direct and partner contribution"></svg>
+<table><thead><tr><th>Measure</th><th>● Direct</th><th>● Firms</th></tr></thead><tbody></tbody></table>
+<p id="limit"></p></section>
+<details open><summary>Assumptions and limits</summary><p id="notes"></p>
+<small>All contracts start together. Partner clients activate evenly across the rollout. Departing firms take all their remaining clients. Figures are expected values rounded for display. Contribution excludes common overhead, financing and taxes. The model holds uptake constant when discounts change.</small></details>
+<script>
+const {d,direct,grid}=__DATA__, el=id=>document.getElementById(id);
+const n=x=>Math.round(x).toLocaleString("en-US"), usd=x=>x<0?"−$"+n(-x):"$"+n(x), pct=x=>+(100*x).toFixed(2)+"%";
+el("intro").textContent=n(d.businesses)+" paying businesses versus "+n(d.firms)+" firms with "+n(d.clients_per_firm)+" potential clients each over "+d.months+" months.";
+el("notes").textContent="Monthly list price "+usd(d.monthly_price)+". Acquisition costs "+usd(d.direct_cac)+" per business or "+usd(d.firm_cac)+" per firm. Monthly cancellations "+pct(d.direct_churn)+" direct and "+pct(d.partner_churn)+" managed. Firm exit rate "+pct(d.firm_exit)+" per month. Commission "+pct(d.commission)+". Support "+usd(d.firm_support)+" per firm per month. Migration "+usd(d.migration_cost)+" per activation.";
+const keys=["uptake","ramp","discount"];
+for(const k of keys){
+ for(const v of new Set(grid.map(r=>r[k])))el(k).add(new Option(k==="ramp"?v+(v===1?" month":" months"):pct(v),v));
+ el(k).onchange=draw;
+}
+function draw(){
+ const p=grid.find(r=>keys.every(k=>r[k]===+el(k).value)), delta=p.partner_advantage;
+ el("result").textContent=Math.abs(delta)<.005?"Both routes break even against each other":(delta>0?"Firms lead by ":"Direct leads by ")+usd(Math.abs(delta));
+ const rows=[["Acquisition cost","acquisition",usd],["Activated","activated",n],["Payback month","payback",n],["Final paying clients","paying",n],["Final MRR","mrr",usd],["Contribution","contribution",usd]];
+ document.querySelector("tbody").innerHTML=rows.map(([label,k,f])=>"<tr><td>"+label+"</td>"+[direct,p].map(r=>"<td>"+(r[k]==null?"—":f(r[k]))+"</td>").join("")+"</tr>").join("");
+ el("limit").textContent=p.clients_per_firm_to_match?"With these terms, firms need at least "+p.clients_per_firm_to_match+" potential clients each to match direct contribution.":"Additional clients do not improve partner contribution under these terms.";
+ const all=[0,...direct.path,...p.path],lo=Math.min(...all),hi=Math.max(...all),x=i=>94+565*i/d.months,y=v=>205-185*(v-lo)/(hi-lo||1);
+ let svg="";
+ for(const v of new Set([lo,0,hi]))svg+='<path stroke="#ccd7e2" d="M94 '+y(v)+'h565"/><text fill="#485c73" x="86" y="'+(y(v)+5)+'" text-anchor="end">'+usd(v)+'</text>';
+ for(let i=0;i<=4;i++)svg+='<text fill="#485c73" text-anchor="middle" x="'+x(i*d.months/4)+'" y="232">M'+(i*d.months/4)+'</text>';
+ for(const [r,color] of [[direct,"#135cc6"],[p,"#007664"]])svg+='<polyline stroke-width="3.5" fill="none" stroke="'+color+'" points="'+r.path.map((v,i)=>x(i)+","+y(v)).join(" ")+'"/>';
+ document.querySelector("svg").innerHTML=svg;
+}
+function reset(){for(const k of keys)el(k).value=k==="ramp"?d.migration_months:d[k];draw()}
+el("reset").onclick=reset;reset();
+</script></html>
