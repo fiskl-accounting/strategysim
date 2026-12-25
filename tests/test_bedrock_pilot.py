@@ -1,11 +1,12 @@
 import csv
 import json
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from examples.bedrock_pilot import MODELS, REGION, check, pilot, policy, resources
+from examples.bedrock_pilot import MODELS, REGION, check, main, pilot, policy, resources
 from strategysim.growth import Deal, Limits, run
 
 ACCOUNT = "123456789012"
@@ -23,6 +24,20 @@ def session():
 
 
 class PilotTests(unittest.TestCase):
+    @patch("examples.bedrock_pilot.pilot")
+    def test_profile_is_opt_in(self, run_pilot):
+        aws, errors = Mock(), Mock()
+        errors.ClientError = errors.BotoCoreError = RuntimeError
+        argv = ["bedrock_pilot", "check", "--account", ACCOUNT]
+        with patch.dict(sys.modules, {"boto3": aws, "botocore.exceptions": errors}):
+            with patch.object(sys, "argv", argv):
+                main()
+                aws.Session.assert_called_once_with(region_name=REGION)
+            with patch.object(sys, "argv", argv + ["--profile", "research"]):
+                main()
+                aws.Session.assert_called_with(region_name=REGION, profile_name="research")
+        self.assertEqual(run_pilot.call_count, 2)
+
     def test_permissions(self):
         config = policy(ACCOUNT)
         self.assertNotIn("*", json.dumps(config))

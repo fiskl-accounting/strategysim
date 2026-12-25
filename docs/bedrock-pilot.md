@@ -9,7 +9,7 @@ The [shared-market tournament](tournament.md) is a separate experiment.
 
 ## 1. Generate the permission policy locally
 
-Use a non-production account with AWS IAM Identity Center available, AWS CLI v2
+Use a non-production account, AWS CLI v2
 and Python 3.10+. Run from the project root. Replace the example account number
 with the 12-digit target AWS account ID. Keep this shell open for all commands.
 
@@ -28,7 +28,7 @@ credentials out of Git.
 
 ## 2. Configure AWS once
 
-1. In IAM Identity Center, create a custom permission set named StrategySimPilot.
+1. For a new SSO setup in IAM Identity Center, create a custom permission set named StrategySimPilot.
    Paste the generated JSON as its inline policy. Assign it to your user or group
    for the selected AWS account. Use an existing permission set only if it is
    dedicated to this experiment. The policy adds permissions and cannot remove
@@ -47,20 +47,28 @@ credentials out of Git.
 4. Configure AWS billing alerts as appropriate. Call limits apply per execution,
    not across runs or to other AWS users. They do not cap spend in dollars.
 
-## 3. Sign in and inspect the profiles
+## 3. Verify the active identity and inspect the profiles
+
+Install the optional SDK in your activated virtual environment.
 
 ```sh
 python -m pip install -e '.[bedrock]'
-aws configure sso --profile strategysim
-aws sso login --profile strategysim
+```
+
+If `aws sts get-caller-identity` already works with the intended identity,
+omit `--profile`. Verify the account against the ID selected in step 1.
+
+```sh
+aws sts get-caller-identity
 python -m examples.bedrock_pilot check --account "$SIM_ACCOUNT"
 ```
 
-Use your organisation's SSO start URL and Identity Center region. Select the
-target account and StrategySimPilot role. The default client region can be
-eu-west-1. For an existing SSO profile skip configuration and pass
-`--profile YOUR_PROFILE` to each pilot command instead. The tool uses that
-named Boto3 session for identity, metadata and inference. The check confirms
+Without an explicit profile the pilot uses Boto3's normal credential chain,
+including environment settings. It pins the Bedrock region to eu-west-1.
+For a named SSO profile, run `aws configure sso --profile strategysim` once
+if needed, then `aws sso login --profile strategysim`. Append
+`--profile strategysim` to check, smoke and run, or use your own profile name.
+The same session is used for identity, metadata and inference. The check confirms
 the account, profile ARNs, active status and allowed destinations. Only a
 real inference can confirm runtime access.
 
@@ -95,7 +103,7 @@ python -m strategysim.growth runs/bedrock-run/deal.json runs/bedrock-run/limits.
 
 ## Troubleshooting
 
-- Expired login or missing credentials — refresh the named SSO session.
+- Expired login or missing credentials — verify the active identity with AWS STS. Refresh SSO only if using SSO.
 - AccessDeniedException — check the role assignment, first-use steps, profile
   and destination model permissions and any organisation restrictions.
 - Changed routing — compare current AWS model cards against the policy generator

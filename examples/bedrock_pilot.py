@@ -39,7 +39,7 @@ def policy(account):
 
 def check(session, account):
     if session.region_name != REGION or session.client("sts").get_caller_identity()["Account"] != account:
-        raise ValueError("Unexpected AWS region or account. Check the SSO profile")
+        raise ValueError("Unexpected AWS region or account. Check the active AWS identity")
     control = session.client("bedrock")
     for model in MODELS.values():
         profile, foundations = resources(account, model)
@@ -86,7 +86,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("policy", "check", "smoke", "run"))
     parser.add_argument("--account", required=True)
-    parser.add_argument("--profile", default="strategysim")
+    parser.add_argument("--profile", help="Optional named AWS profile. Defaults to the AWS credential chain.")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--max-calls", type=int, default=0)
     args = parser.parse_args()
@@ -101,12 +101,17 @@ def main():
     except ImportError:
         parser.error("Install the optional bedrock extra first")
     try:
-        session = boto3.Session(profile_name=args.profile, region_name=REGION)
+        options = {"region_name": REGION}
+        if args.profile:
+            options["profile_name"] = args.profile
+        session = boto3.Session(**options)
         output = args.output or Path("runs") / ("bedrock-" + args.mode)
         pilot(session, args.account, args.mode, output, args.max_calls)
     except (BotoCoreError, ClientError) as exc:
         code = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
-        parser.error(f"AWS check failed ({code}). Verify SSO login and GetInferenceProfile access.")
+        if code == "ProfileNotFound":
+            parser.error("AWS profile not found. Check --profile, AWS_PROFILE and AWS_DEFAULT_PROFILE.")
+        parser.error(f"AWS check failed ({code}). Verify AWS credentials and GetInferenceProfile access.")
     except (OSError, ValueError, TypeError, KeyError) as exc:
         parser.error(str(exc))
 
