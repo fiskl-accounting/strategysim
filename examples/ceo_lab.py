@@ -108,6 +108,17 @@ def compare(original, results, output):
     write(output/"comparison.csv", rows)
 
 
+def latest_checkpoint(config, root=Path("runs")):
+    for folder in sorted(root.glob("lab-run-*"), reverse=True):
+        path = folder/"checkpoint.json"
+        if path.is_file() and json.loads(path.read_text(encoding="utf-8")) == config:
+            if (folder/"summary.csv").exists():
+                raise ValueError(f"Latest matching run already completed in {folder}")
+            print(f"Resuming {folder}")
+            return folder
+    raise ValueError("No matching lab checkpoint found. Supply --resume PATH")
+
+
 def restore(folder, config):
     log = json.loads((folder/"decisions.json").read_text(encoding="utf-8"))
     with (folder/"usage.csv").open(encoding="utf-8", newline="") as f:
@@ -165,12 +176,16 @@ def execute(args, session=None):
         d = replace(d, months=3)
     selected = models | ({"luna": LUNA} if args.global_luna else {})
     config = dict(models=selected, information=args.information, deal=asdict(d), limits=asdict(limits))
+    if resume == Path("latest"):
+        resume = latest_checkpoint(config)
     saved, usage = restore(resume, config) if resume else ({}, [])
     previous = len(usage)
     reused = sum(map(len, saved.values()))
     count = len(selected)*((d.months+2)//3) - reused
+    retry = getattr(args, "retry_invalid", False)
+    maximum = min(args.max_calls, 3*count) if retry else count
     if resume:
-        print(f"Reusing {reused} decisions. Up to {count} new requests.")
+        print(f"Reusing {reused} decisions. {count} remaining. Up to {maximum} new requests.")
     if args.action != "check" and args.max_calls < count:
         raise ValueError(f"Set --max-calls {count} to allow up to {count} requests")
     if args.action == "run":
@@ -205,14 +220,14 @@ def execute(args, session=None):
                               output_tokens=tokens.get("outputTokens"), total_tokens=tokens.get("totalTokens"),
                               max_tokens=tokens.get("maxTokens"), stop_reason=tokens.get("stopReason")))
             write(output/"usage.csv", usage)
-            print(f"{len(usage)-previous}/{count} {model}", flush=True)
+            print(f"{len(usage)-previous}/{maximum} {model}", flush=True)
         if model == EU["haiku55"] and cap is not None:
             return bedrock(model, session=session, on_usage=record, max_tokens=cap)
         return bedrock(model, session=session, on_usage=record)
 
     specs = {k: "bedrock:"+m for k, m in models.items()}
     results = run(d, limits, output, specs, args.max_calls, connect=connect, mode=args.information,
-                  saved=saved, initialise=initialise, on_adjustment=adjustment)
+                  saved=saved, initialise=initialise, on_adjustment=adjustment, retry_invalid=retry)
     if args.action == "run":
         compare(original, results, output)
     print(f"Completed {len(usage)-previous} new requests. Reports in {output}")
@@ -230,6 +245,7 @@ def main():
     p.add_argument("--resume", type=Path, help="Read saved lab decisions and usage into a new run")
     p.add_argument("--output", type=Path)
     p.add_argument("--haiku55-max-tokens", type=int, help="Haiku 5.5 output ceiling per new call (default 4096)")
+    p.add_argument("--retry-invalid", action="store_true", help="Spend spare calls on invalid decisions only")
     p.add_argument("--max-calls", type=int, default=0)
     args = p.parse_args()
     if args.action != "baseline" and not args.account:

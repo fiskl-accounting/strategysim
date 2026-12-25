@@ -78,8 +78,12 @@ def prepare_notes(plan, view):
     return changes
 
 
+class InvalidDecision(ValueError):
+    """A model replied but did not provide a usable decision."""
+
+
 def model_policy(complete, mode="classic", name="model", on_adjustment=None):
-    def decide(view):
+    def decide(view, *, retry=False):
         prompt = (
             "Maximise ending cash over the stated horizon. Return only JSON with direct_share "
             "and spend_fraction (numbers from 0 to 1), and rationale (1-500 characters). "
@@ -97,6 +101,11 @@ def model_policy(complete, mode="classic", name="model", on_adjustment=None):
                 "No terminal pipeline value.", "Discount monthly at the rate in the board.")
         if mode != "classic":
             prompt = prompt.rstrip() + ev.instructions(mode) + "\n"
+        if retry:
+            prompt += ("The last response was invalid. Generate one complete JSON object. "
+                       "Use commas between fields, plain decimal numbers without thousands separators, "
+                       "short strings without embedded quotes and no Markdown. "
+                       "If can_invest is false, invest must be false.\n")
         reply = complete(prompt + json.dumps(view, allow_nan=False)).strip()
         context = f"{name} Q{(view['month']-1)//3+1}"
         try:
@@ -111,12 +120,14 @@ def model_policy(complete, mode="classic", name="model", on_adjustment=None):
                     plan = {k: plan[k] for k in keys}
                     changes.append(f"ignored extra fields {extras}")
             validate(plan, mode)
+            if plan.get("invest") and not view["board"]["can_invest"]:
+                raise ValueError("Upgrade unavailable")
             if changes:
                 print(context, *changes, sep=" | ", file=sys.stderr)
                 if on_adjustment:
                     on_adjustment(name, (view["month"]-1)//3+1, changes)
         except ValueError as exc:
-            raise ValueError(f"{context} — {exc}") from exc
+            raise InvalidDecision(f"{context} — {exc}") from exc
         return plan
     return decide
 
@@ -291,7 +302,7 @@ def save_decisions(output, log):
 
 
 def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mode="classic",
-        saved=None, initialise=None, on_adjustment=None):
+        saved=None, initialise=None, on_adjustment=None, retry_invalid=False):
     saved = saved or {}
     quarters = (d.months+2)//3
     for name, plans in saved.items():
@@ -302,6 +313,8 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
     calls = len(specs)*quarters - sum(map(len, saved.values()))
     if calls > max_calls:
         raise ValueError(f"Up to {calls} model calls required. Set --max-calls explicitly.")
+    spare = max_calls-calls if retry_invalid else 0
+    maximum = calls + min(spare, 2*calls)
     if replay is not None and specs:
         raise ValueError("Do not mix replay and model calls")
     policies = {name: fixed(share) for name, share in STRATEGIES.items()}
@@ -316,9 +329,18 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
             index = (view["month"]-1)//3
             if index < len(cached):
                 return cached[index]
-            plan = request(view)
-            if plan.get("invest") and not view["board"]["can_invest"]:
-                raise ValueError(f"{label} Q{index+1} upgrade unavailable")
+            nonlocal spare
+            for attempt in range(3):
+                try:
+                    plan = request(view, retry=attempt > 0)
+                    break
+                except InvalidDecision as exc:
+                    if not spare or attempt == 2:
+                        raise
+                    spare -= 1
+                    print(f"{exc}. Retrying the same quarter ({spare} spare calls left).", file=sys.stderr)
+                    if on_adjustment:
+                        on_adjustment(label, index+1, ["retry invalid decision"])
             log.setdefault(label, []).append(plan)
             save_decisions(output, log)
             return plan
@@ -378,7 +400,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
     write(output/"capacity.csv", list(capacity_sweep(d, limits)))
     for name, obj in [("limits", asdict(limits)), ("deal", asdict(d)),
                       ("manifest", dict(version=__version__, models=specs, replay=replay is not None,
-                                        information=mode, maximum_calls=calls))]:
+                                        information=mode, maximum_calls=maximum))]:
         (output/f"{name}.json").write_text(json.dumps(obj, indent=2), encoding="utf-8")
     return results
 

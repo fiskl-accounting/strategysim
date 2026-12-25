@@ -53,3 +53,22 @@ minus rescored v0.9, with separate contribution and terminal value deltas.
 The baseline command writes baseline.csv and upgrade.csv. Replay value
 decisions with the growth CLI and --information value to include all fixed
 controls. Existing sensitivity and capacity reports still target cash alone.
+
+## Resume after malformed JSON
+
+Use the same baseline, models and information mode. Pass --resume latest to
+select the newest timestamped run matching those models, scenario and mode,
+or specify its directory. A completed latest match stops automatic selection.
+The baseline path is supplied separately and must remain the same.
+
+With 11 saved decisions, 25 new decisions are needed. This example allows
+three extra paid requests across the entire invocation.
+
+```sh
+python -m examples.ceo_lab run --information value --baseline "$BASE" --models nova haiku haiku55 --resume latest --haiku55-max-tokens 16384 --retry-invalid --max-calls 28
+```
+
+Retries are opt-in. Up to two retries per quarter use the same board with
+extra formatting guidance. The runner reserves one call per remaining decision,
+logs retries in adjustments.jsonl and usage.csv, and never guesses missing
+financial values. Provider errors and token truncations stop immediately.
