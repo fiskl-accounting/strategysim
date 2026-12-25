@@ -13,7 +13,7 @@ from .quarterly import Quarterly, scripted
 METRICS = ("profit", "mrr_growth", "share")
 
 
-def score(rows):
+def classic_score(rows):
     """Survival plus pairwise wins, with half credit for numerical ties."""
     for row in rows:
         points = 25 * row["survived"]
@@ -24,7 +24,23 @@ def score(rows):
         row["points"] = points
 
 
-def match(scenario, lineup, seed, quarters, replay=None):
+# Keep the v0.4 scoring helper available to existing Python callers.
+score = classic_score
+
+
+def magnitude_score(rows):
+    """Bounded outcomes against a fixed starting base, independent of rivals' ranks."""
+    def scale(x):
+        return .5 + .5 * x / (1 + abs(x))
+
+    for r in rows:
+        r["points"] = r["survived"] * (25 + 35 * scale(r["profit_ratio"])
+                                       + 20 * scale(r["mrr_growth"]) + 20 * r["share"])
+
+
+def match(scenario, lineup, seed, quarters, replay=None, scoring="magnitude"):
+    if scoring not in ("classic", "magnitude"):
+        raise ValueError("Unknown scoring rule")
     engine = Engine(scenario, seed)
     if set(lineup) != set(engine.companies) or len(lineup) < 2 or quarters < 1:
         raise ValueError("Provide one CEO per company, at least two companies and one quarter")
@@ -32,14 +48,15 @@ def match(scenario, lineup, seed, quarters, replay=None):
     if any(r["mrr"] <= 0 for r in opening.values()):
         raise ValueError("Each company needs positive opening MRR")
     def with_horizon(ceo):
-        return lambda view: ceo(dict(view, tournament_quarters=quarters))
+        return lambda view: ceo(dict(view, tournament_quarters=quarters, scoring=scoring))
 
     game = Quarterly(engine, {i: with_horizon(pair[1]) for i, pair in lineup.items()}, replay)
     board = []
     for q in range(quarters):
         cash = {i: state.cash for i, state in engine.state.items()}
+        monthly = []
         for _ in range(3):
-            engine.step(game.decide())
+            monthly.extend(engine.step(game.decide())[0])
         closing = engine.opening_rows()
         for r in closing:
             i = r["company"]
@@ -47,6 +64,11 @@ def match(scenario, lineup, seed, quarters, replay=None):
             board.append(dict(quarter=q+1, ceo=lineup[i][0], company=i,
                               customers=r["customers"], mrr=r["mrr"], cash=r["cash"],
                               profit=r["cash"]-cash[i], active=r["active"], plan=plan))
+            if scenario.economics:
+                board[-1].update(technical_debt=engine.state[i].technical_debt,
+                                 satisfaction=engine.mean_satisfaction(i),
+                                 **{key: fsum(m[key] for m in monthly if m["company"] == i)
+                                    for key in ("maintenance", "feature_rd", "support_cost")})
     total = fsum(r["customers"] for r in closing)
     results = []
     for r in closing:
@@ -55,7 +77,8 @@ def match(scenario, lineup, seed, quarters, replay=None):
                             profit=r["cash"]-opening[i]["cash"],
                             mrr_growth=r["mrr"]/opening[i]["mrr"]-1,
                             share=r["customers"]/total if total else 0))
-    score(results)
+        results[-1]["profit_ratio"] = results[-1]["profit"] / (opening[i]["mrr"] * 3 * quarters)
+    (classic_score if scoring == "classic" else magnitude_score)(results)
     return results, board, game.log
 
 
@@ -69,6 +92,12 @@ def board_report(board):
         lines.extend(["", f"### {row['ceo']} ({row['company']})", "",
                       f"Quarterly profit ${row['profit']:,.0f} · Closing MRR ${row['mrr']:,.0f} · "
                       f"Cash ${row['cash']:,.0f} · Accounts {row['customers']:,.0f}"])
+        if "technical_debt" in row:
+            sat = row["satisfaction"]
+            rating = f"{sat:.1%}" if sat is not None else "no subscribers"
+            lines.extend(["", f"Technical debt ${row['technical_debt']:,.0f} · Satisfaction {rating} · "
+                          f"Maintenance ${row['maintenance']:,.0f} · Feature R&D ${row['feature_rd']:,.0f} · "
+                          f"Support ${row['support_cost']:,.0f}"])
         if plan:
             lines.extend(["", f"Monthly plan at ${plan['price']:.2f} per account with "
                           f"${plan['marketing']:,.0f} marketing and ${plan['rd']:,.0f} R&D.", "",
@@ -79,7 +108,7 @@ def board_report(board):
     return "\n".join(lines) + "\n"
 
 
-def tournament(scenario, entrants, seeds, quarters, output):
+def tournament(scenario, entrants, seeds, quarters, output, scoring="magnitude"):
     seats = sorted(c.id for c in scenario.companies)
     players = list(entrants.items())
     if len(players) != len(seats) or not seeds or len(set(seeds)) != len(seeds):
@@ -89,7 +118,7 @@ def tournament(scenario, entrants, seeds, quarters, output):
     for seed in seeds:
         for rotation in range(len(seats)):
             lineup = dict(zip(seats, players[rotation:] + players[:rotation]))
-            results, board, log = match(scenario, lineup, seed, quarters)
+            results, board, log = match(scenario, lineup, seed, quarters, scoring=scoring)
             folder = output / f"seed-{seed}-rotation-{rotation}"
             folder.mkdir()
             (folder / "board.md").write_text(board_report(board), encoding="utf-8")
@@ -108,22 +137,24 @@ def tournament(scenario, entrants, seeds, quarters, output):
 
 
 def main():
-    from .learned import trained
+    from .learned import trained, retrained
     from .providers import provider
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("scenario", type=Path)
-    p.add_argument("--entrant", action="append", help="Unique LABEL=adaptive|steady|trained|provider:model")
+    p.add_argument("--entrant", action="append", help="Unique LABEL=adaptive|steady|trained|retrained|provider:model")
     p.add_argument("--seeds", type=int, nargs="+", default=[42])
     p.add_argument("--quarters", type=int, default=12)
+    p.add_argument("--scoring", choices=["classic", "magnitude"], default="magnitude")
     p.add_argument("--max-calls", type=int, default=0)
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
     try:
         raw = json.loads(args.scenario.read_text(encoding="utf-8"))
         scenario = Scenario.from_dict(raw)
-        local = {"steady": lambda v: scripted(v, False), "adaptive": scripted, "trained": trained}
+        local = {"steady": lambda v: scripted(v, False), "adaptive": scripted, "trained": trained,
+                 "retrained": retrained}
         specs = {}
-        for item in args.entrant or [f"{n}={n}" for n in local]:
+        for item in args.entrant or [f"{n}={n}" for n in ("steady", "adaptive", "trained")]:
             label, spec = item.split("=", 1)
             if not label.isidentifier() or label in specs:
                 raise ValueError("Use distinct identifier labels")
@@ -135,8 +166,8 @@ def main():
             raise ValueError(f"Up to {calls} model calls required. Set --max-calls explicitly.")
         entrants = {k: local[s] if s in local else provider(*s.split(":", 1))
                     for k, s in specs.items()}
-        summary = tournament(scenario, entrants, args.seeds, args.quarters, args.output)
-        manifest = dict(version=__version__, entrants=specs, seeds=args.seeds,
+        summary = tournament(scenario, entrants, args.seeds, args.quarters, args.output, args.scoring)
+        manifest = dict(version=__version__, scoring=args.scoring, entrants=specs, seeds=args.seeds,
                         quarters=args.quarters, maximum_calls=calls)
         for name, data in [("manifest", manifest), ("scenario", raw)]:
             (args.output / f"{name}.json").write_text(json.dumps(data, indent=2), encoding="utf-8")

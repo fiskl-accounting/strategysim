@@ -1,4 +1,7 @@
-# Economic engine specification v0.2
+# Economic engine specification
+
+The base model below applies when the scenario omits `economics`. See [v0.5 extensions](economics-v05.md) for the updated accounting and choice equations.
+
 ## Purpose and principles
 Simulate an existing competitive subscription market. All companies make decisions based on the same opening state; the engine resolves outcomes jointly. Economics are explicit and testable; do not use LLM text as a source of revenue or customer counts. Time step: calendar-like simulation month, monetary unit: USD. Customers are expected-value cohort masses, which may be fractional. No separate stochastic draw for individual customers yet.
 In capability scenarios, [segment-specific product fit](accounting.md) replaces scalar quality in choice and renewal. R&D gains are split across capabilities. The original scalar equations below still apply to legacy scenarios.

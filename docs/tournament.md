@@ -18,7 +18,11 @@ MRR. Cyclic rotations balance seat exposure without trying every permutation.
 
 ## Scoring and reports
 
-Survival earns 25 points. Cumulative profit (change in cash), fractional
+The default [magnitude score](economics-v05.md) rewards the size of each
+outcome. To reproduce the original competition, generate the arena with
+`--legacy` and pass `--scoring classic` to the tournament command.
+
+Under classic scoring, survival earns 25 points. Cumulative profit (change in cash), fractional
 MRR growth and final share of subscribers each earn 25 times the fraction
 of opponents beaten, counting ties as half after rounding to eight decimal
 places. An empty market gives everyone zero share. Average points across
@@ -34,7 +38,7 @@ python -m strategysim runs/cup/scenario.json --seed 42 --months 36 \
   --replay runs/cup/seed-42-rotation-0/decisions.json --output runs/replayed
 ```
 
-## First offline competition
+## Historical v0.4 offline competition
 
 The two [scripted CEOs](quarterly.md) compete against a small trained policy.
 Run `python -m examples.train_ceo` to reproduce its six coefficients. Random

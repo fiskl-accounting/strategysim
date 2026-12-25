@@ -53,8 +53,4 @@ def provider(name, model):
         data = post("local", "/api/chat", {}, dict(model=model, messages=messages, stream=False,
                                                   format="json", options={"num_predict": 2048}))
         return data["message"]["content"]
-    def tournament_prompt(prompt):
-        return complete("Tournament score awards 25 points for survival and up to 25 each "
-                        "for cumulative profit, relative MRR growth and final subscriber share "
-                        "by fraction of rivals beaten. Ties earn half credit. " + prompt)
-    return model_adapter(tournament_prompt)
+    return model_adapter(complete)

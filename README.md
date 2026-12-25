@@ -40,6 +40,13 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Product maintenance and customer satisfaction
+
+The [v0.5 economics experiment](docs/economics-v05.md) limits marketing reach,
+models maintenance backlogs, product deterioration and renewal feedback, and
+compares tournament scoring rules. Existing scenarios opt in with `"economics": {}`.
+Generated tournament arenas enable these rules by default.
+
 ## CEO tournament
 
 [Run the 12-quarter tournament](docs/tournament.md) with equal starting companies,

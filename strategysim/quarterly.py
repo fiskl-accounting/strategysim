@@ -93,6 +93,18 @@ def model_adapter(complete):
             "price_range, max_priorities and monthly_limit for marketing plus rd. "
             "Your plan lasts three months. Releases are keyed by due month.\n"
             + json.dumps(view, allow_nan=False))
+        if view.get("scoring") == "magnitude":
+            prompt = ("Insolvency scores zero. Survival earns 25 plus 35 for normalised profit, "
+                      "20 for fractional MRR growth and 20 for final subscriber share. "
+                      "Divide profit by starting MRR times months. Transform profit ratio and "
+                      "growth using 0.5 + 0.5*x/(1+abs(x)). " + prompt)
+        elif view.get("scoring") == "classic":
+            prompt = ("Survival earns 25 plus up to 25 each for profit, relative MRR growth "
+                      "and subscriber share by fraction of rivals beaten, ties half. " + prompt)
+        if view.get("economics"):
+            prompt = ("Monthly R&D first pays maintenance_fraction times rd_scale and outstanding "
+                      "technical debt. Unpaid work degrades quality and adds support costs. "
+                      "Satisfaction affects renewals and marketing saturates. " + prompt)
         return json.loads(complete(prompt))
     return decide
 
