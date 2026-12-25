@@ -1,0 +1,241 @@
+"""Equal-capital acquisition experiments using the v0.7 subscription economics."""
+import argparse
+from collections import defaultdict
+from dataclasses import asdict, dataclass, replace
+import json
+from pathlib import Path
+
+from . import __version__
+from .__main__ import write
+from .distribution import Deal
+from .engine import finite
+from .providers import completion
+
+
+@dataclass(frozen=True)
+class Limits:
+    budget: float
+    monthly_sales_limit: float
+    direct_delay: int
+    partner_delay: int
+    onboarding_slots: int
+    reinvest: float
+
+    def __post_init__(self):
+        for name in ("direct_delay", "partner_delay", "onboarding_slots"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 1:
+                raise ValueError(f"{name} must be a positive integer")
+        finite(self.budget, "budget", minimum=.01)
+        finite(self.monthly_sales_limit, "monthly_sales_limit", minimum=.01)
+        finite(self.reinvest, "reinvest", maximum=1)
+
+
+STRATEGIES = {"direct": 1, "accountant": 0, "hybrid": .5}
+
+
+def fixed(share):
+    return lambda view: dict(direct_share=share, spend_fraction=1, rationale="Fixed allocation")
+
+
+def model_policy(complete):
+    def decide(view):
+        prompt = (
+            "Maximise ending cash over the stated horizon. Return only JSON with direct_share "
+            "and spend_fraction (numbers from 0 to 1), and rationale (1-500 characters). "
+            "For the next three months spend this fraction of the lesser of spendable cash "
+            "and monthly_sales_limit. The remainder of the allocation after direct goes to firms. "
+            "CAC is prepaid, signing follows delay in months. Partners migrate uptake evenly "
+            "over migration_months. Ready clients share onboarding slots proportionally. "
+            "Firm exits remove managed clients and pending migrations. Positive monthly operating "
+            "contribution replenishes spending by the reinvest fraction. No terminal pipeline value.\n")
+        return json.loads(complete(prompt + json.dumps(view, allow_nan=False)))
+    return decide
+
+
+def validate(plan):
+    if not isinstance(plan, dict) or set(plan) != {"direct_share", "spend_fraction", "rationale"}:
+        raise ValueError("Invalid quarterly acquisition decision")
+    for k in ("direct_share", "spend_fraction"):
+        finite(plan[k], k, maximum=1)
+    reason = plan["rationale"]
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 500:
+        raise ValueError("Invalid rationale")
+
+
+def simulate(d, limits, policy):
+    if not d.direct_cac or not d.firm_cac:
+        raise ValueError("Positive acquisition costs required")
+    if d.portal_investment or d.direct_investment:
+        raise ValueError("Use zero upfront project costs for the equal acquisition budget comparison")
+    cash = available = limits.budget
+    direct = managed = firms = waiting_d = waiting_p = 0.
+    direct_due, firm_due, migrations = defaultdict(float), defaultdict(float), defaultdict(float)
+    rows, plans = [], []
+    terms = asdict(d)
+    for k in ("businesses", "firms", "portal_investment", "direct_investment"):
+        del terms[k]
+    for m in range(1, d.months+1):
+        if m % 3 == 1:
+            view = dict(month=m, terms=dict(terms), limits=asdict(limits), cash=cash,
+                        spendable=available, last_quarter=[dict(r) for r in rows[-3:]])
+            plan = policy(view)
+            validate(plan)
+            plans.append(dict(plan))
+        spend = min(available, limits.monthly_sales_limit) * plan["spend_fraction"]
+        direct_cost = spend * plan["direct_share"]
+        firm_cost = spend - direct_cost
+        direct_due[m+limits.direct_delay] += direct_cost / d.direct_cac
+        firm_due[m+limits.partner_delay] += firm_cost / d.firm_cac
+
+        # Existing practices leave before new wins. Their undelivered clients also leave.
+        keep = 1 - d.firm_exit
+        direct *= 1 - d.direct_churn
+        managed *= keep * (1 - d.partner_churn)
+        waiting_p *= keep
+        for due in migrations:
+            migrations[due] *= keep
+        signed = firm_due.pop(m, 0)
+        firms = firms * keep + signed
+        for due in range(m, m+d.migration_months):
+            migrations[due] += signed * d.clients_per_firm * d.uptake / d.migration_months
+        won = direct_due.pop(m, 0)
+        waiting_d += won
+        waiting_p += migrations.pop(m, 0)
+        ready = waiting_d + waiting_p
+        ratio = min(1, limits.onboarding_slots / ready) if ready else 0
+        new_d, new_p = waiting_d*ratio, waiting_p*ratio
+        waiting_d -= new_d
+        waiting_p -= new_p
+        direct += new_d
+        managed += new_p
+
+        partner_mrr = managed * d.monthly_price * (1-d.discount)
+        mrr = direct*d.monthly_price + partner_mrr
+        costs = (direct*d.direct_service + managed*d.partner_service + firms*d.firm_support
+                 + new_p*d.migration_cost + partner_mrr*d.commission)
+        operating = mrr - costs
+        cash += operating - spend
+        recycled = max(0, operating)*limits.reinvest
+        available = max(0, min(cash, available-spend+recycled+min(0, operating)))
+        rows.append(dict(month=m, direct_spend=direct_cost, firm_spend=firm_cost,
+                         signed_direct=won, signed_firms=signed, firms=firms,
+                         direct_pipeline=sum(direct_due.values()), firm_pipeline=sum(firm_due.values()),
+                         future_migrations=sum(migrations.values()), waiting_direct=waiting_d,
+                         waiting_managed=waiting_p, activated_direct=new_d, activated_managed=new_p,
+                         direct=direct, managed=managed, mrr=mrr, service_and_migration=costs,
+                         operating=operating, recycled=recycled, spendable=available, cash=cash))
+        if cash < 0:
+            break
+    return rows, plans
+
+
+def summarise(rows, limits):
+    last = rows[-1]
+    spend = sum(r["direct_spend"]+r["firm_spend"] for r in rows)
+    return dict(months=last["month"], solvent=last["cash"] >= 0, acquisition=spend,
+                reinvested=max(0, spend-limits.budget), cash=last["cash"],
+                contribution=last["cash"]-limits.budget, mrr=last["mrr"],
+                paying=last["direct"]+last["managed"], active_firms=last["firms"],
+                waiting=last["waiting_direct"]+last["waiting_managed"],
+                months_at_capacity=sum(r["activated_direct"]+r["activated_managed"]
+                                       >= limits.onboarding_slots-1e-7 for r in rows))
+
+
+def paced(share):
+    """Limit orders to steady-state activation capacity before attrition."""
+    def decide(view):
+        terms, limits = view["terms"], view["limits"]
+        demand = limits["monthly_sales_limit"] * (
+            share / terms["direct_cac"] +
+            (1-share)*terms["clients_per_firm"]*terms["uptake"]/terms["firm_cac"])
+        fraction = min(1, limits["onboarding_slots"]/demand) if demand else 0
+        return dict(direct_share=share, spend_fraction=fraction,
+                    rationale="Cap expected new client volume at monthly onboarding capacity.")
+    return decide
+
+
+def sensitivity(d, limits):
+    for slots in sorted({60, 120, 180, 240, limits.onboarding_slots}):
+        for rate in sorted({0, .5, 1, limits.reinvest}):
+            case = replace(limits, onboarding_slots=slots, reinvest=rate)
+            for name, share in STRATEGIES.items():
+                for rule, factory in (("fixed", fixed), ("paced", paced)):
+                    rows, _ = simulate(d, case, factory(share))
+                    yield dict(strategy=name, spending=rule, slots=slots, reinvest=rate,
+                               **summarise(rows, case))
+
+
+def capacity_sweep(d, limits):
+    """Hold reinvestment fixed and compare the same mix at each capacity."""
+    for slots in range(1, 241):
+        case = replace(limits, onboarding_slots=slots)
+        for rule, factory in (("fixed", fixed), ("paced", paced)):
+            gains = {name: simulate(d, case, factory(share))[0][-1]["cash"]-case.budget
+                     for name, share in STRATEGIES.items()}
+            winners = [k for k, v in gains.items() if abs(v-max(gains.values())) < 1e-6]
+            yield dict(slots=slots, spending=rule, winner="|".join(winners), **gains)
+
+
+def run(d, limits, output, specs, max_calls=0, replay=None):
+    calls = len(specs)*((d.months+2)//3)
+    if calls > max_calls:
+        raise ValueError(f"Up to {calls} model calls required. Set --max-calls explicitly.")
+    if replay is not None and specs:
+        raise ValueError("Do not mix replay and model calls")
+    policies = {name: fixed(share) for name, share in STRATEGIES.items()}
+    for name, spec in specs.items():
+        if name in policies or not name.isidentifier() or ":" not in spec:
+            raise ValueError("Use a unique identifier and provider:model")
+        policies[name] = model_policy(completion(*spec.split(":", 1)))
+    if replay is not None:
+        if not isinstance(replay, dict) or not replay:
+            raise ValueError("Expected saved strategies")
+        policies = {}
+        for name, plans in replay.items():
+            if not name.isidentifier() or not isinstance(plans, list):
+                raise ValueError("Invalid replay")
+            policies[name] = lambda view, saved=plans: saved[(view["month"]-1)//3]
+    output.mkdir(parents=True, exist_ok=False)
+    results, months, log = [], [], {}
+    for name, policy in policies.items():
+        rows, log[name] = simulate(d, limits, policy)
+        if replay is not None and len(log[name]) != len(replay[name]):
+            raise ValueError("Unexpected replay duration")
+        results.append(dict(strategy=name, **summarise(rows, limits)))
+        months.extend(dict(strategy=name, **r) for r in rows)
+        (output/"decisions.json").write_text(json.dumps(log, indent=2), encoding="utf-8")
+    write(output/"summary.csv", results)
+    write(output/"months.csv", months)
+    write(output/"sensitivity.csv", list(sensitivity(d, limits)))
+    write(output/"capacity.csv", list(capacity_sweep(d, limits)))
+    for name, obj in [("limits", asdict(limits)), ("deal", asdict(d)),
+                      ("manifest", dict(version=__version__, models=specs, replay=replay is not None,
+                                        maximum_calls=calls))]:
+        (output/f"{name}.json").write_text(json.dumps(obj, indent=2), encoding="utf-8")
+    return results
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("deal", type=Path)
+    p.add_argument("limits", type=Path)
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--entrant", action="append", default=[], metavar="LABEL=PROVIDER:MODEL")
+    p.add_argument("--max-calls", type=int, default=0)
+    p.add_argument("--replay", type=Path)
+    args = p.parse_args()
+    try:
+        d = Deal(**json.loads(args.deal.read_text(encoding="utf-8")))
+        limits = Limits(**json.loads(args.limits.read_text(encoding="utf-8")))
+        specs = dict(item.split("=", 1) for item in args.entrant)
+        if len(specs) != len(args.entrant):
+            raise ValueError("Duplicate entrant")
+        replay = json.loads(args.replay.read_text(encoding="utf-8")) if args.replay else None
+        for r in run(d, limits, args.output, specs, args.max_calls, replay):
+            print(f"{r['strategy']:18} MRR ${r['mrr']:,.0f} | contribution ${r['contribution']:,.0f}")
+    except (ValueError, OSError, TypeError, IndexError, KeyError) as exc:
+        p.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

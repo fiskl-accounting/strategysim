@@ -62,6 +62,10 @@ numbers describe one synthetic market and no external LLM participated.
 
 ## Live models
 
+[Amazon Bedrock setup](growth.md#let-different-models-compete) also works
+with this tournament. Use `--entrant "a=bedrock:${MODEL_A}"` for one seat.
+The tournament call cap includes all seat rotations.
+
 The CLI supports OpenAI Chat Completions, Anthropic Messages, Gemini
 generateContent and local Ollama chat on 127.0.0.1 port 11434. Choose
 compatible model IDs, set OPENAI_API_KEY, ANTHROPIC_API_KEY and GEMINI_API_KEY
