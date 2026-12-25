@@ -40,6 +40,12 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## First live Bedrock pilot
+
+[Set up two Bedrock CEOs](docs/bedrock-pilot.md) with a scoped IAM policy,
+an AWS SSO profile, a metadata check and a two-request smoke test before
+starting the 12-quarter comparison. The offline simulator needs no AWS access.
+
 ## Equal starting capital
 
 [Compare direct, accountant and hybrid acquisition](docs/growth.md) with

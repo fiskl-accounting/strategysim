@@ -23,7 +23,7 @@ def post(host, path, headers, body):
         conn.close()
 
 
-def bedrock(model):
+def bedrock(model, *, session=None, on_usage=None):
     try:
         import boto3
         from botocore.config import Config
@@ -33,7 +33,7 @@ def bedrock(model):
 
     config = Config(retries={"total_max_attempts": 1}, read_timeout=120)
     try:
-        client = boto3.client("bedrock-runtime", config=config)
+        client = (session or boto3).client("bedrock-runtime", config=config)
     except (BotoCoreError, ClientError) as exc:
         raise ValueError("Check AWS region and credentials") from exc
 
@@ -42,7 +42,10 @@ def bedrock(model):
             result = client.converse(modelId=model, inferenceConfig={"maxTokens": 2048},
                                      messages=[{"role": "user", "content": [{"text": prompt}]}])
         except (BotoCoreError, ClientError) as exc:
-            raise ValueError("Bedrock request failed. Check model access and region") from exc
+            code = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
+            raise ValueError(f"Bedrock {model}: {code}. Check model access, quotas and region") from exc
+        if on_usage:
+            on_usage(result.get("usage", {}))
         return "".join(block["text"] for block in result["output"]["message"]["content"] if "text" in block)
     return complete
 
