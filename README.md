@@ -40,6 +40,10 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Quarterly CEO evaluation (v0.9)
+
+[Replay the pilot and compare Bedrock CEOs](docs/ceo-lab.md) with quarterly board packs, private memory, forecasts and decision scorecards.
+
 ## First live Bedrock pilot
 
 [Set up two Bedrock CEOs](docs/bedrock-pilot.md) with a scoped IAM policy,

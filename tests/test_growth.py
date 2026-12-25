@@ -94,6 +94,9 @@ class GrowthTests(unittest.TestCase):
             self.assertEqual(invoke("hello"), "ok")
             self.assertEqual(client.converse.call_args.kwargs["modelId"], "example:model")
             self.assertEqual(config.Config.call_args.kwargs["retries"]["total_max_attempts"], 1)
+            for model in ("eu.anthropic.claude-haiku-5-5", "global.openai.gpt-5.6-luna"):
+                self.assertEqual(completion("bedrock", model)("hello"), "ok")
+                self.assertEqual(client.converse.call_args.kwargs["inferenceConfig"], {"maxTokens": 4096})
             client.converse.side_effect = RuntimeError()
             with self.assertRaises(ValueError):
                 invoke("test")

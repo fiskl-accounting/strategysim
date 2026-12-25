@@ -57,14 +57,18 @@ def bedrock(model, *, session=None, on_usage=None):
     except (BotoCoreError, ClientError) as exc:
         raise ValueError(aws_error(exc, f"Create Bedrock client for {model}")) from exc
 
+    cap = 4096 if model.endswith(("claude-haiku-5-5", "gpt-5.6-luna")) else 2048
+
     def complete(prompt):
         try:
-            result = client.converse(modelId=model, inferenceConfig={"maxTokens": 2048},
+            result = client.converse(modelId=model, inferenceConfig={"maxTokens": cap},
                                      messages=[{"role": "user", "content": [{"text": prompt}]}])
         except (BotoCoreError, ClientError) as exc:
             raise ValueError(aws_error(exc, f"Converse for {model}")) from exc
         if on_usage:
             on_usage(result.get("usage", {}))
+        if result.get("stopReason") == "max_tokens":
+            raise ValueError(f"Truncated decision from {model}. Review token usage.")
         return "".join(block["text"] for block in result["output"]["message"]["content"] if "text" in block)
     return complete
 

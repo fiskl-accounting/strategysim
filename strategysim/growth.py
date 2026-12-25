@@ -1,6 +1,7 @@
 """Equal-capital acquisition experiments using the v0.7 subscription economics."""
 import argparse
 from collections import defaultdict
+from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
@@ -9,6 +10,7 @@ from . import __version__
 from .__main__ import write
 from .distribution import Deal
 from .engine import finite
+from . import evaluation as ev
 from .providers import completion
 
 
@@ -37,7 +39,7 @@ def fixed(share):
     return lambda view: dict(direct_share=share, spend_fraction=1, rationale="Fixed allocation")
 
 
-def model_policy(complete):
+def model_policy(complete, mode="classic"):
     def decide(view):
         prompt = (
             "Maximise ending cash over the stated horizon. Return only JSON with direct_share "
@@ -48,6 +50,8 @@ def model_policy(complete):
             "over migration_months. Ready clients share onboarding slots proportionally. "
             "Firm exits remove managed clients and pending migrations. Positive monthly operating "
             "contribution replenishes spending by the reinvest fraction. No terminal pipeline value.\n")
+        if mode != "classic":
+            prompt = prompt.rstrip() + ev.instructions(mode) + "\n"
         reply = complete(prompt + json.dumps(view, allow_nan=False)).strip()
         lines = reply.splitlines()
         if len(lines) >= 3 and lines[0].lower() in ("```", "```json") and lines[-1] == "```":
@@ -56,8 +60,11 @@ def model_policy(complete):
     return decide
 
 
-def validate(plan):
-    if not isinstance(plan, dict) or set(plan) != {"direct_share", "spend_fraction", "rationale"}:
+def validate(plan, mode="classic"):
+    if not isinstance(plan, dict):
+        raise ValueError("Expected a quarterly decision object")
+    required = {"direct_share", "spend_fraction", "rationale"} | ev.validate_extra(plan, mode)
+    if set(plan) != required:
         raise ValueError("Invalid quarterly acquisition decision")
     for k in ("direct_share", "spend_fraction"):
         finite(plan[k], k, maximum=1)
@@ -66,7 +73,12 @@ def validate(plan):
         raise ValueError("Invalid rationale")
 
 
-def simulate(d, limits, policy):
+def simulate(d, limits, policy, *, mode="classic", history=None):
+    if mode not in ev.MODES:
+        raise ValueError("Unknown information mode")
+    collect = history is not None or mode != "classic"
+    if history is None:
+        history = []
     if not d.direct_cac or not d.firm_cac:
         raise ValueError("Positive acquisition costs required")
     if d.portal_investment or d.direct_investment:
@@ -82,8 +94,12 @@ def simulate(d, limits, policy):
         if m % 3 == 1:
             view = dict(month=m, terms=dict(terms), limits=asdict(limits), cash=cash,
                         spendable=available, last_quarter=[dict(r) for r in rows[-3:]])
+            if collect:
+                pack = ev.board(view, history, mode)
+                if mode != "classic":
+                    view["board"] = deepcopy(pack)
             plan = policy(view)
-            validate(plan)
+            validate(plan, mode)
             plans.append(dict(plan))
         spend = min(available, limits.monthly_sales_limit) * plan["spend_fraction"]
         direct_cost = spend * plan["direct_share"]
@@ -128,6 +144,8 @@ def simulate(d, limits, policy):
                          waiting_managed=waiting_p, activated_direct=new_d, activated_managed=new_p,
                          direct=direct, managed=managed, mrr=mrr, service_and_migration=costs,
                          operating=operating, recycled=recycled, spendable=available, cash=cash))
+        if collect and (m % 3 == 0 or m == d.months or cash < 0):
+            history.append(ev.record(pack, plan, rows[(m-1)//3*3:]))
         if cash < 0:
             break
     return rows, plans
@@ -180,7 +198,7 @@ def capacity_sweep(d, limits):
             yield dict(slots=slots, spending=rule, winner="|".join(winners), **gains)
 
 
-def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None):
+def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mode="classic"):
     calls = len(specs)*((d.months+2)//3)
     if calls > max_calls:
         raise ValueError(f"Up to {calls} model calls required. Set --max-calls explicitly.")
@@ -190,7 +208,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None):
     for name, spec in specs.items():
         if name in policies or not name.isidentifier() or ":" not in spec:
             raise ValueError("Use a unique identifier and provider:model")
-        policies[name] = model_policy((connect or completion)(*spec.split(":", 1)))
+        policies[name] = model_policy((connect or completion)(*spec.split(":", 1)), mode)
     if replay is not None:
         if not isinstance(replay, dict) or not replay:
             raise ValueError("Expected saved strategies")
@@ -200,21 +218,41 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None):
                 raise ValueError("Invalid replay")
             policies[name] = lambda view, saved=plans: saved[(view["month"]-1)//3]
     output.mkdir(parents=True, exist_ok=False)
-    results, months, log = [], [], {}
+    results, months, log, scores, packs = [], [], {}, [], {}
     for name, policy in policies.items():
-        rows, log[name] = simulate(d, limits, policy)
+        level = mode if name in specs else "classic"
+        if replay is not None and replay[name] and isinstance(replay[name][0], dict):
+            first = replay[name][0]
+            level = "forecast" if "forecast" in first else "memory" if "memory" in first else "classic"
+        packs[name] = []
+        rows, log[name] = simulate(d, limits, policy, mode=level, history=packs[name])
+        score = ev.evaluate(name, packs[name], limits)
+        if len(rows) == d.months:
+            def pause_last(view):
+                index = (view["month"]-1)//3
+                plan = log[name][index]
+                fraction = 0 if index == len(log[name])-1 else plan["spend_fraction"]
+                return dict(spend_fraction=fraction, direct_share=plan["direct_share"],
+                            rationale="Replay with final quarter paused")
+
+            paused, _ = simulate(d, limits, pause_last)
+            score.update(pause_contribution_delta=paused[-1]["cash"]-rows[-1]["cash"],
+                         pause_mrr_delta=paused[-1]["mrr"]-rows[-1]["mrr"])
+        scores.append(score)
         if replay is not None and len(log[name]) != len(replay[name]):
             raise ValueError("Unexpected replay duration")
         results.append(dict(strategy=name, **summarise(rows, limits)))
         months.extend(dict(strategy=name, **r) for r in rows)
         (output/"decisions.json").write_text(json.dumps(log, indent=2), encoding="utf-8")
+        (output/"board_packs.json").write_text(json.dumps(packs, indent=2), encoding="utf-8")
+    write(output/"evaluation.csv", scores)
     write(output/"summary.csv", results)
     write(output/"months.csv", months)
     write(output/"sensitivity.csv", list(sensitivity(d, limits)))
     write(output/"capacity.csv", list(capacity_sweep(d, limits)))
     for name, obj in [("limits", asdict(limits)), ("deal", asdict(d)),
                       ("manifest", dict(version=__version__, models=specs, replay=replay is not None,
-                                        maximum_calls=calls))]:
+                                        information=mode, maximum_calls=calls))]:
         (output/f"{name}.json").write_text(json.dumps(obj, indent=2), encoding="utf-8")
     return results
 
@@ -225,6 +263,7 @@ def main():
     p.add_argument("limits", type=Path)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--entrant", action="append", default=[], metavar="LABEL=PROVIDER:MODEL")
+    p.add_argument("--information", choices=ev.MODES, default="classic")
     p.add_argument("--max-calls", type=int, default=0)
     p.add_argument("--replay", type=Path)
     args = p.parse_args()
@@ -235,7 +274,7 @@ def main():
         if len(specs) != len(args.entrant):
             raise ValueError("Duplicate entrant")
         replay = json.loads(args.replay.read_text(encoding="utf-8")) if args.replay else None
-        for r in run(d, limits, args.output, specs, args.max_calls, replay):
+        for r in run(d, limits, args.output, specs, args.max_calls, replay, mode=args.information):
             print(f"{r['strategy']:18} MRR ${r['mrr']:,.0f} | contribution ${r['contribution']:,.0f}")
     except (ValueError, OSError, TypeError, IndexError, KeyError) as exc:
         p.error(str(exc))
