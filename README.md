@@ -40,6 +40,12 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## CEO tournament
+
+[Run the 12-quarter tournament](docs/tournament.md) with equal starting companies,
+rotating seats, quarterly board reports and offline replay. The default line-up
+uses a trained policy and two scripted opponents. Live models are opt-in.
+
 ## Quarterly CEOs
 
 Run a [quarterly competition](docs/quarterly.md) with adaptive rivals,
