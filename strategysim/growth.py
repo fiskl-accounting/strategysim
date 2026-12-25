@@ -56,7 +56,29 @@ def parse_response(reply):
     return result
 
 
-def model_policy(complete, mode="classic", name="model"):
+def prepare_notes(plan, view):
+    """Bound live commentary without modifying allocations or forecasts."""
+    changes = []
+    reason = plan.get("rationale")
+    if isinstance(reason, str) and reason.strip() and len(reason) > 500:
+        plan["rationale"] = reason.strip()[:499] + "…"
+        changes.append(f"shortened rationale from {len(reason)} characters")
+    note = plan.get("memory")
+    if isinstance(note, (list, dict)) and note:
+        note = json.dumps(note, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        changes.append("converted structured memory to text")
+    if not isinstance(note, str) or not note.strip():
+        prior = view.get("board", {}).get("prior_memory")
+        note = prior or plan.get("rationale")
+        changes.append("retained prior memory" if prior else "used model rationale as initial memory")
+    if isinstance(note, str) and len(note) > 600:
+        changes.append(f"shortened memory from {len(note)} characters")
+        note = note.strip()[:599] + "…"
+    plan["memory"] = note
+    return changes
+
+
+def model_policy(complete, mode="classic", name="model", on_adjustment=None):
     def decide(view):
         prompt = (
             "Maximise ending cash over the stated horizon. Return only JSON with direct_share "
@@ -73,16 +95,20 @@ def model_policy(complete, mode="classic", name="model"):
         context = f"{name} Q{(view['month']-1)//3+1}"
         try:
             plan = parse_response(reply)
-            # Project live forecasts onto the contract only if every field is present.
+            changes = []
+            if mode in ("forecast", "memory") and isinstance(plan, dict):
+                changes = prepare_notes(plan, view)
             if mode == "forecast" and isinstance(plan, dict):
                 keys = ev.decision_keys(mode)
                 if set(keys) < set(plan):
                     extras = json.dumps(sorted(set(plan)-set(keys)))
                     plan = {k: plan[k] for k in keys}
-                    validate(plan, mode)
-                    print(f"{context} ignored extra fields {extras}", file=sys.stderr)
-                    return plan
+                    changes.append(f"ignored extra fields {extras}")
             validate(plan, mode)
+            if changes:
+                print(context, *changes, sep=" | ", file=sys.stderr)
+                if on_adjustment:
+                    on_adjustment(name, (view["month"]-1)//3+1, changes)
         except ValueError as exc:
             raise ValueError(f"{context} — {exc}") from exc
         return plan
@@ -237,7 +263,7 @@ def save_decisions(output, log):
 
 
 def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mode="classic",
-        saved=None, initialise=None):
+        saved=None, initialise=None, on_adjustment=None):
     saved = saved or {}
     quarters = (d.months+2)//3
     for name, plans in saved.items():
@@ -256,7 +282,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
             raise ValueError("Use a unique identifier and provider:model")
         prior = saved.get(name, [])
         live = None if len(prior) == quarters else model_policy(
-            (connect or completion)(*spec.split(":", 1)), mode, name)
+            (connect or completion)(*spec.split(":", 1)), mode, name, on_adjustment)
 
         def decide(view, label=name, cached=prior, request=live):
             index = (view["month"]-1)//3

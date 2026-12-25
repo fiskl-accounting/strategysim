@@ -135,9 +135,9 @@ class LabTests(unittest.TestCase):
             def complete(prompt):
                 requests.append(model)
                 on_usage({"totalTokens": 123})
-                if len(requests) in (13, 16):
+                if len(requests) in (13, 15):
                     return ""
-                return "My decision is " + json.dumps(decision(model))
+                return "My decision is " + json.dumps(decision("x"*701 if len(requests) == 16 else model))
             return complete
 
         with TemporaryDirectory() as folder, patch("examples.ceo_lab.bedrock", connect):
@@ -155,14 +155,42 @@ class LabTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "24"):
                 lab.execute(args)
             args.max_calls = 24
-            with self.assertRaisesRegex(ValueError, "haiku Q3.*Empty"):
+            with self.assertRaisesRegex(ValueError, "haiku Q2.*Empty"):
                 lab.execute(args)
-            self.assertEqual(len(json.loads((two/"decisions.json").read_text())["haiku"]), 2)
-            args.resume, args.output, args.max_calls = two, three, 22
+            self.assertEqual(len(json.loads((two/"decisions.json").read_text())["haiku"]), 1)
+            args.resume, args.output, args.max_calls = two, three, 23
             lab.execute(args)
             self.assertEqual(requests.count(lab.EU["nova"]), 12)
             self.assertEqual(len(requests), 38)
+            event = json.loads((three/"adjustments.jsonl").read_text())
+            self.assertEqual((event["strategy"], event["quarter"]), ("haiku", 2))
+            self.assertEqual(len(json.loads((three/"board_packs.json").read_text())
+                                 ["haiku"][2]["board"]["prior_memory"]), 600)
             self.assertEqual((one/"decisions.json").read_bytes(), original)
             self.assertEqual(len((three/"usage.csv").read_text().splitlines()), 39)
             self.assertEqual(len(json.loads((three/"board_packs.json").read_text())["haiku"]), 12)
             self.assertIn("haiku55,current haiku,", (three/"comparison.csv").read_text())
+
+    def test_live_memory_formats(self):
+        for value in ("x"*701, {"plan": "hold"}, ["one", "two"], " ", None, 43, [], {}):
+            raw = decision(value)
+            raw["rationale"] = "a"*520
+            events = []
+            policy = growth.model_policy(lambda _: json.dumps(raw), "forecast", "haiku",
+                                         lambda *event: events.append(event))
+            plan = policy({"month": 4, "board": {"prior_memory": "hold"}})
+            self.assertEqual(events[0][:2], ("haiku", 2))
+            self.assertLessEqual(len(plan["memory"]), 600)
+            self.assertEqual(len(plan["rationale"]), 500)
+            if value in (" ", None, 43, [], {}):
+                self.assertEqual(plan["memory"], "hold")
+            for k in ("forecast", "priority", "spend_fraction", "direct_share"):
+                self.assertEqual(raw[k], plan[k])
+        first = decision()
+        del first["memory"]
+        policy = growth.model_policy(lambda _: json.dumps(first), "memory")
+        del first["forecast"], first["priority"]
+        self.assertEqual(policy({"month": 1})["memory"], first["rationale"])
+        first["spend_fraction"] = 2
+        with self.assertRaisesRegex(ValueError, "spend_fraction"):
+            policy({"month": 1})

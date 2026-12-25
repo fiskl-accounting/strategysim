@@ -141,10 +141,17 @@ def execute(args, session=None):
         return
     output = args.output or Path("runs") / datetime.now().strftime(f"lab-{args.action}-%Y%m%d-%H%M%S")
     print(f"Writing {output}", flush=True)
+
     def initialise(folder):
+        if resume and (resume/"adjustments.jsonl").exists():
+            (folder/"adjustments.jsonl").write_bytes((resume/"adjustments.jsonl").read_bytes())
         (folder/"checkpoint.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
         if usage:
             write(folder/"usage.csv", usage)
+
+    def adjustment(strategy, quarter, changes):
+        with (output/"adjustments.jsonl").open("a", encoding="utf-8") as f:
+            print(json.dumps(dict(strategy=strategy, quarter=quarter, changes=changes)), file=f)
 
     def connect(provider, model):
         def record(tokens):
@@ -156,7 +163,7 @@ def execute(args, session=None):
 
     specs = {k: "bedrock:"+m for k, m in models.items()}
     results = run(d, limits, output, specs, args.max_calls, connect=connect, mode=args.information,
-                  saved=saved, initialise=initialise)
+                  saved=saved, initialise=initialise, on_adjustment=adjustment)
     if args.action == "run":
         compare(original, results, output)
     print(f"Completed {len(usage)-previous} new requests. Reports in {output}")

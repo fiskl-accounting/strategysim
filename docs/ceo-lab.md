@@ -99,3 +99,14 @@ newest folder if interrupted. Older v0.9 folders only saved completed CEOs
 and lack configuration metadata, so use the same original scenario.
 Surrounding prose and Markdown are accepted for a single JSON object.
 Empty responses, ambiguous objects and invalid values stop the run.
+
+### Live commentary adjustments
+
+In memory and forecast modes the runner limits handover notes to 600
+characters and rationales to 500. It serialises nonempty structured notes
+as compact text. If a note is missing, empty or unusable, it retains that
+CEO's previous note or uses its own rationale for the first quarter.
+The runner reports changes on stderr and in adjustments.jsonl, carried
+forward on resume. Check this file when evaluating memory quality.
+Allocation, priority and forecast values still require strict validation.
+Replaying saved decisions never rewrites them.
