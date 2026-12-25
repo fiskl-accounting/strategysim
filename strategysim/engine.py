@@ -29,6 +29,11 @@ class Segment:
     switching_bonus: float
     outside_weight: float
     preferences: dict[str, float] = field(default_factory=dict)
+    minimum_capabilities: dict[str, float] = field(default_factory=dict)
+    switching_cost: float = 0
+    referral_source: str | None = None
+    referrals_per_account: float = 0
+    referral_capability: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +120,20 @@ class Engine:
             raise ValueError("Capability names must be unique nonempty strings")
         for s in self.segments.values():
             validate_vector(s.preferences, keys, s.id + ".preferences", shares=bool(keys))
+            floors = s.minimum_capabilities
+            if not isinstance(floors, dict) or not set(floors) <= set(keys):
+                raise ValueError(f"{s.id}: unknown minimum capabilities")
+            for key, value in floors.items():
+                finite(value, f"{s.id}.minimum_capabilities.{key}", maximum=1)
+            finite(s.switching_cost, "switching_cost")
+            finite(s.referrals_per_account, "referrals_per_account")
+            if s.referral_source is None:
+                if s.referrals_per_account or s.referral_capability is not None:
+                    raise ValueError(f"{s.id}: missing referral_source")
+            elif not isinstance(s.referral_source, str) or s.referral_source not in self.segments:
+                raise ValueError(f"{s.id}: unknown referral_source")
+            if s.referral_capability is not None and s.referral_capability not in keys:
+                raise ValueError(f"{s.id}: unknown referral_capability")
             for k in ("outside", "price_sensitivity", "quality_sensitivity", "switching_bonus"):
                 finite(getattr(s,k), k)
             finite(s.monthly_growth, "monthly_growth", maximum=1)
@@ -133,6 +152,8 @@ class Engine:
                 raise ValueError("Each company needs exact segment keys for customers and awareness")
             for value in c.customers.values(): finite(value,"customers")
             for value in c.awareness.values(): finite(value,"awareness", minimum=1e-12, maximum=1)
+        self.has_floors = any(s.minimum_capabilities for s in self.segments.values())
+        self.has_referrals = any(s.referral_source is not None for s in self.segments.values())
         self.state = {i:CompanyState(c.cash,c.price,fsum(c.capabilities.values())/len(keys) if keys else c.quality, capabilities=dict(c.capabilities)) for i,c in self.companies.items()}
         self.holdings = {s:{OUTSIDE:seg.outside, **{i:c.customers[s] for i,c in self.companies.items()}} for s,seg in self.segments.items()}
 
@@ -141,6 +162,24 @@ class Engine:
         if not self.scenario.capability_names:
             return state.quality
         return fit(state.capabilities, self.segments[segment_id].preferences)
+
+    def missing_capabilities(self, company_id, segment_id):
+        scores = self.state[company_id].capabilities
+        floors = self.segments[segment_id].minimum_capabilities
+        return sorted(k for k, threshold in floors.items() if scores[k] < threshold)
+
+    def referral_leads(self, segment, opening, eligible, pool):
+        """Scale recommendations proportionally to the available non-searchers."""
+        if not segment.referrals_per_account or not pool:
+            return {}
+        source = opening[segment.referral_source]
+        key = segment.referral_capability
+        demand = {i: source[i] * segment.referrals_per_account *
+                  (self.state[i].capabilities[key] if key else 1) for i in eligible}
+        total = fsum(demand.values())
+        if total > pool:
+            return {i: n * (pool / total) for i, n in demand.items()}
+        return demand
 
     def product_rows(self, decisions=None):
         """Closing product scores, fit and accounts by segment, plus R&D paid this month."""
@@ -154,9 +193,14 @@ class Engine:
                     products.append(dict(month=self.month, company=i, capability=key,
                                          score=state.capabilities[key], rd_spend=d.rd*shares[key] if d else 0))
                 for sid, holdings in self.holdings.items():
-                    segments.append(dict(month=self.month, company=i, segment=sid,
-                                         fit=self.product_fit(i, sid), customers=holdings[i],
-                                         mrr=holdings[i]*state.price, active=state.active))
+                    row = dict(month=self.month, company=i, segment=sid,
+                               fit=self.product_fit(i, sid), customers=holdings[i],
+                               mrr=holdings[i]*state.price, active=state.active)
+                    if self.has_floors:
+                        missing = self.missing_capabilities(i, sid)
+                        row.update(eligible=state.active and not missing,
+                                   missing_capabilities="|".join(missing))
+                    segments.append(row)
         return products, segments
 
     def observe(self, company_id):
@@ -164,6 +208,10 @@ class Engine:
         own = self.state[company_id]
         return {"month":self.month, "own":asdict(own),
                 "preferences":{sid:dict(seg.preferences) for sid,seg in self.segments.items()},
+                "market_rules":{sid: {k: deepcopy(getattr(seg, k)) for k in
+                                      ("minimum_capabilities", "switching_cost", "referral_source",
+                                       "referrals_per_account", "referral_capability")}
+                                for sid, seg in self.segments.items()},
                 "own_customers":{s:h[company_id] for s,h in self.holdings.items()},
                 "own_fixed_cost":self.companies[company_id].fixed_cost,
                 "competitors":{i:{"capabilities":dict(v.capabilities),"price":v.price,"quality":v.quality,"active":v.active,
@@ -222,6 +270,8 @@ class Engine:
                 v.pipeline[due] = gain
         market_rows = []
         flow_rows = []
+        # Segment balances are replaced, never mutated, during choice.
+        opening = self.holdings.copy()
         for sid,s in self.segments.items():
             old = self.holdings[sid]
             population = fsum(old.values())
@@ -230,7 +280,8 @@ class Engine:
             new = {i:0.0 for i in old}
             # Log weights allow stable softmax, explicit outside option and calibrated visibility.
             u = {OUTSIDE:log(s.outside_weight)}
-            for i in ids:
+            eligible = [i for i in ids if not self.missing_capabilities(i, sid)]
+            for i in eligible:
                 c,v,d = self.companies[i],self.state[i],decisions[i]
                 u[i] = (log(c.awareness[sid])-s.price_sensitivity*log(v.price/s.price_reference)
                         +s.quality_sensitivity*self.product_fit(i, sid)
@@ -244,13 +295,29 @@ class Engine:
                 # An existing subscriber already knows their own vendor. Do not
                 # penalize renewal merely because that vendor has low visibility.
                 if origin != OUTSIDE:
-                    vals[origin] += s.switching_bonus-log(self.companies[origin].awareness[sid])
+                    if origin in vals:
+                        vals[origin] += s.switching_bonus-log(self.companies[origin].awareness[sid])
+                    if s.switching_cost:
+                        for j in eligible:
+                            if j != origin:
+                                vals[j] -= s.price_sensitivity * log1p(
+                                    s.switching_cost / (12 * self.state[j].price))
                 hi = max(vals.values())
                 weights = {j:exp(w-hi) for j,w in vals.items()}
                 total = fsum(weights.values())
                 for j,w in weights.items():
                     move(origin,j,mass*w/total,"choice")
-            move(OUTSIDE,OUTSIDE,outside*(1-s.search_rate),"not_searching")
+            passive = outside * (1 - s.search_rate)
+            leads = self.referral_leads(s, opening, eligible, passive)
+            reached = fsum(leads.values())
+            move(OUTSIDE, OUTSIDE, max(0, passive - reached), "not_searching")
+            for i, count in leads.items():
+                # A referred buyer knows one vendor and can decline.
+                gap = u[OUTSIDE] - (u[i] - log(self.companies[i].awareness[sid]))
+                odds = exp(-abs(gap))
+                accepted = count * (odds if gap > 0 else 1) / (1 + odds)
+                move(OUTSIDE, i, accepted, "referral")
+                move(OUTSIDE, OUTSIDE, count - accepted, "referral_declined")
             allocate(OUTSIDE,outside*s.search_rate)
             for i in ids:
                 n = old[i]
@@ -262,7 +329,11 @@ class Engine:
             if abs(fsum(new.values())-population-growth) > max(1e-7,population*1e-12):
                 raise RuntimeError("Customer population not conserved")
             self.holdings[sid] = new
-            market_rows.append({"month":self.month,"segment":sid,"population":population+growth,"new_market_entrants":growth})
+            market = dict(month=self.month, segment=sid, population=population+growth,
+                          new_market_entrants=growth)
+            if self.has_referrals:
+                market.update(referral_leads=reached, referral_source=s.referral_source)
+            market_rows.append(market)
         rows=[]
         for i,c in self.companies.items():
             v=self.state[i]
