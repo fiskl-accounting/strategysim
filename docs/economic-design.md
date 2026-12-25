@@ -31,7 +31,7 @@ Opening subscriptions carry over each month. Only accounts that reconsider their
 - Identical segments across all companies initially; no geographic boundaries or partner/ accountant distribution. Outside includes nonbuyers and unmodelled alternatives; no separate legacy competitor.
 - Fractional expected-value cohorts and same-month billing; cash accrual, tax, debt, fundraising, payment failure, invoices, credit, refunds, payroll hiring and acquisitions are absent.
 - Capability scores accumulate with delayed R&D. Labour constraints, reliability and depreciation remain future work. Marketing effects are immediate and temporary, no distribution stock or channel CAC.
-- No demand contraction; shock only affects positive entrants. No external events, no LLM executives, no timeline of objective KPIs, no scored tournaments. Competitor context is a future policy interface with perfect price/quality/count proxies; realistic observation noise comes later.
+- No demand contraction; shock only affects positive entrants. No external events, no timeline of objective KPIs, no scored tournaments. The [quarterly CEO interface](quarterly.md) supplies perfect public price, capability and count proxies. Realistic observation noise comes later.
 - Price sensitivity, outside weight, visibility, switching bonus and R&D scale are made-up assumptions until estimated.
 ## Next milestones
 1. Design segment-by-plan customer stocks and switching matrices, price elasticity and observed conversion rates. Use observed aggregate MRR, paid counts, plan mix, churn and spend privately. Validate fit out-of-sample; model uncertainty as ranges, not point predictions.

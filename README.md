@@ -40,7 +40,18 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
-## Strategies
+## Quarterly CEOs
+
+Run a [quarterly competition](docs/quarterly.md) with adaptive rivals,
+a fixed strategy, or your own model. Each CEO commits to a price, monthly
+budgets and up to two roadmap priorities. Replay the saved decisions offline.
+
+```sh
+python -m strategysim scenarios/accounting.json --quarterly --output runs/board
+python -m strategysim scenarios/accounting.json --replay runs/board/decisions.json --output runs/replay
+```
+
+## Monthly strategies
 
 | Policy | Monthly decision |
 | --- | --- |
@@ -60,7 +71,7 @@ Set a top-level JSON field such as `"policies": {"challenger": "rd-shift"}` or p
 - capability_months.csv and segment_months.csv track capability investment, product fit, subscribers and MRR in product scenarios.
 - manifest.json records the scenario digest, seed, selected policies, duration and version.
 
-See [economic assumptions and limits](docs/economic-design.md). Accounts represent expected cohort sizes, so fractions are intentional. This version uses one blended price per company and rule-based decision policies. The seed controls market growth shocks.
+See [economic assumptions and limits](docs/economic-design.md). Accounts represent expected cohort sizes, so fractions are intentional. This version uses one blended price per company and supports scripted or model-generated decisions. The seed controls market growth shocks.
 
 ## Local research
 
