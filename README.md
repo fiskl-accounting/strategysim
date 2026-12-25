@@ -40,6 +40,16 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Compare distribution economics
+
+[Compare 1,000 direct subscribers with 20 firms managing 50 clients each](docs/distribution.md).
+Measure migration, payback, contribution and exposure to whole-firm exits.
+
+```sh
+python -m strategysim.distribution scenarios/distribution.json --output runs/deal
+python -m examples.distribution_report runs/deal
+```
+
 ## Test customer targeting
 
 [Compare accountants, firms and four business sizes](docs/targeting.md)

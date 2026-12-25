@@ -1,0 +1,22 @@
+{
+  "months": 36,
+  "businesses": 1000,
+  "firms": 20,
+  "clients_per_firm": 50,
+  "monthly_price": 40,
+  "direct_cac": 200,
+  "firm_cac": 2000,
+  "migration_cost": 10,
+  "direct_service": 3,
+  "partner_service": 3,
+  "firm_support": 50,
+  "discount": 0.2,
+  "commission": 0,
+  "direct_churn": 0.015,
+  "partner_churn": 0.008,
+  "firm_exit": 0.004,
+  "uptake": 0.8,
+  "migration_months": 6,
+  "portal_investment": 0,
+  "direct_investment": 0
+}
