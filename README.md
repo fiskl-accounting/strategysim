@@ -40,6 +40,17 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Equal starting capital
+
+[Compare direct, accountant and hybrid acquisition](docs/growth.md) with
+$200,000 each, sales delays, reinvestment and onboarding queues. The
+baseline runs offline. Optional Bedrock or direct model entrants choose
+quarterly spending and allocation.
+
+```sh
+python -m strategysim.growth scenarios/distribution.json scenarios/growth.json --output runs/growth
+```
+
 ## Compare distribution economics
 
 [Compare 1,000 direct subscribers with 20 firms managing 50 clients each](docs/distribution.md).

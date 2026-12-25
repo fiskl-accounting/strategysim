@@ -1,0 +1,8 @@
+{
+  "budget": 200000,
+  "monthly_sales_limit": 12000,
+  "direct_delay": 1,
+  "partner_delay": 3,
+  "onboarding_slots": 120,
+  "reinvest": 0.5
+}

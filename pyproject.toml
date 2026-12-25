@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "strategysim"
-version = "0.7.0"
+version = "0.8.0"
 description = "Competitive subscription-market simulation"
 requires-python = ">=3.10"
 dependencies = []
@@ -12,3 +12,6 @@ dependencies = []
 strategysim = "strategysim.__main__:main"
 [tool.setuptools]
 packages = ["strategysim"]
+
+[project.optional-dependencies]
+bedrock = ["boto3>=1.35"]

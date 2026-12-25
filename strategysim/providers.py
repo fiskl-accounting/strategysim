@@ -23,7 +23,33 @@ def post(host, path, headers, body):
         conn.close()
 
 
-def provider(name, model):
+def bedrock(model):
+    try:
+        import boto3
+        from botocore.config import Config
+        from botocore.exceptions import BotoCoreError, ClientError
+    except ImportError as exc:
+        raise ValueError("Install strategysim[bedrock] to use Bedrock") from exc
+
+    config = Config(retries={"total_max_attempts": 1}, read_timeout=120)
+    try:
+        client = boto3.client("bedrock-runtime", config=config)
+    except (BotoCoreError, ClientError) as exc:
+        raise ValueError("Check AWS region and credentials") from exc
+
+    def complete(prompt):
+        try:
+            result = client.converse(modelId=model, inferenceConfig={"maxTokens": 2048},
+                                     messages=[{"role": "user", "content": [{"text": prompt}]}])
+        except (BotoCoreError, ClientError) as exc:
+            raise ValueError("Bedrock request failed. Check model access and region") from exc
+        return "".join(block["text"] for block in result["output"]["message"]["content"] if "text" in block)
+    return complete
+
+
+def completion(name, model):
+    if name == "bedrock" and model.strip():
+        return bedrock(model)
     if name not in KEYS or not model.strip():
         raise ValueError("Expected provider:model")
     variable = KEYS[name]
@@ -53,4 +79,8 @@ def provider(name, model):
         data = post("local", "/api/chat", {}, dict(model=model, messages=messages, stream=False,
                                                   format="json", options={"num_predict": 2048}))
         return data["message"]["content"]
-    return model_adapter(complete)
+    return complete
+
+
+def provider(name, model):
+    return model_adapter(completion(name, model))
