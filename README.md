@@ -29,6 +29,17 @@ python -m strategysim scenarios/accounting.json --output runs/collaboration \
   --policy fiskl=focus:collaboration
 ```
 
+### Accountant referrals and switching
+
+Run the [channel experiment](docs/channels.md) to compare direct search and
+accountant recommendations, migration costs and mandatory product requirements.
+Export an editable JSON scenario and inspect the monthly ledgers.
+
+```sh
+python -m examples.compare_channels --export runs/channels.json
+python -m strategysim runs/channels.json --output runs/channel-control
+```
+
 ## Strategies
 
 | Policy | Monthly decision |
@@ -53,7 +64,7 @@ See [economic assumptions and limits](docs/economic-design.md). Accounts represe
 
 ## Local research
 
-Keep confidential inputs under private/ and outputs under runs/. Both are ignored by Git. Review staged changes before sharing. Both bundled scenarios use synthetic data.
+Keep confidential inputs under private/ and outputs under runs/. Both are ignored by Git. Review staged changes before sharing. All bundled scenarios use synthetic data.
 
 ## Contributing
 
