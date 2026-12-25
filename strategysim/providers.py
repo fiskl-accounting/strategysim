@@ -43,7 +43,7 @@ def aws_error(exc, operation=None):
     return detail
 
 
-def bedrock(model, *, session=None, on_usage=None):
+def bedrock(model, *, session=None, on_usage=None, max_tokens=None):
     try:
         import boto3
         from botocore.config import Config
@@ -51,13 +51,16 @@ def bedrock(model, *, session=None, on_usage=None):
     except ImportError as exc:
         raise ValueError("Install strategysim[bedrock] to use Bedrock") from exc
 
-    config = Config(retries={"total_max_attempts": 1}, read_timeout=120)
+    cap = 4096 if model.endswith(("claude-haiku-5-5", "gpt-5.6-luna")) else 2048
+    if max_tokens is not None:
+        if type(max_tokens) is not int or max_tokens < 1:
+            raise ValueError("Expected a positive output token limit")
+        cap = max_tokens
+    config = Config(retries={"total_max_attempts": 1}, read_timeout=300 if cap > 4096 else 120)
     try:
         client = (session or boto3).client("bedrock-runtime", config=config)
     except (BotoCoreError, ClientError) as exc:
         raise ValueError(aws_error(exc, f"Create Bedrock client for {model}")) from exc
-
-    cap = 4096 if model.endswith(("claude-haiku-5-5", "gpt-5.6-luna")) else 2048
 
     def complete(prompt):
         try:
@@ -66,9 +69,11 @@ def bedrock(model, *, session=None, on_usage=None):
         except (BotoCoreError, ClientError) as exc:
             raise ValueError(aws_error(exc, f"Converse for {model}")) from exc
         if on_usage:
-            on_usage(result.get("usage", {}))
+            on_usage(dict(result.get("usage", {}), maxTokens=cap, stopReason=result.get("stopReason")))
         if result.get("stopReason") == "max_tokens":
-            raise ValueError(f"Truncated decision from {model}. Review token usage.")
+            used = result.get("usage", {}).get("outputTokens", "unknown")
+            raise ValueError(f"Truncated decision from {model} (maxTokens={cap}, outputTokens={used}). "
+                             "No partial decision accepted.")
         return "".join(block["text"] for block in result["output"]["message"]["content"] if "text" in block)
     return complete
 

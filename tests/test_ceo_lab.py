@@ -194,3 +194,37 @@ class LabTests(unittest.TestCase):
         first["spend_fraction"] = 2
         with self.assertRaisesRegex(ValueError, "spend_fraction"):
             policy({"month": 1})
+
+    @patch("examples.ceo_lab.check")
+    def test_resume_truncated_haiku55(self, check):
+        requests = []
+
+        def connect(model, session, on_usage, max_tokens=4096):
+            def complete(prompt):
+                requests.append((model, max_tokens))
+                failed = len(requests) == 26
+                on_usage(dict(maxTokens=max_tokens, stopReason="max_tokens" if failed else "end_turn"))
+                if failed:
+                    raise ValueError("Truncated decision")
+                return json.dumps(decision(model))
+            return complete
+
+        with TemporaryDirectory() as folder, patch("examples.ceo_lab.bedrock", connect):
+            old, one, two = [Path(folder)/n for n in ("old", "one", "two")]
+            growth.run(self.d, self.l, old, {}, replay={n: [growth.fixed(.5)(None)]*12
+                       for n in ("nova", "haiku", *growth.STRATEGIES)})
+            args = SimpleNamespace(action="run", models=list(lab.EU), max_calls=36,
+                                   global_luna=False, baseline=old, output=one,
+                                   account="123456789012", information="forecast")
+            with self.assertRaisesRegex(ValueError, "Truncated decision"):
+                lab.execute(args)
+            self.assertEqual(len(json.loads((one/"decisions.json").read_text())["haiku55"]), 1)
+            args.resume, args.output, args.max_calls = one, two, 11
+            args.haiku55_max_tokens = 16384
+            lab.execute(args)
+            self.assertEqual(requests[26:], [(lab.EU["haiku55"], 16384)]*11)
+            with (two/"usage.csv").open() as f:
+                usage = list(csv.DictReader(f))
+            self.assertEqual(usage[25]["stop_reason"], "max_tokens")
+            self.assertEqual(usage[-1]["max_tokens"], "16384")
+            self.assertIn("haiku55,current haiku,", (two/"comparison.csv").read_text())

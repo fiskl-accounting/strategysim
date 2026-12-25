@@ -110,3 +110,22 @@ The runner reports changes on stderr and in adjustments.jsonl, carried
 forward on resume. Check this file when evaluating memory quality.
 Allocation, priority and forecast values still require strict validation.
 Replaying saved decisions never rewrites them.
+
+### Recovering from output truncation
+
+If Haiku 5.5 stops with max_tokens, its incomplete decision is discarded.
+Use --haiku55-max-tokens 16384 with --resume to raise the per-request
+ceiling for new Haiku 5.5 decisions only. This leaves adaptive thinking
+enabled. Thinking and final output share the limit. The flag accepts
+1024–32768 tokens and does not increase the number of allowed requests.
+Larger ceilings can increase actual spend and latency. No retry is automatic.
+
+For example, after both earlier entrants finished and Haiku 5.5 completed Q1:
+
+```sh
+python -m examples.ceo_lab run --models nova haiku haiku55 --resume runs/lab-run-YYYYMMDD-HHMMSS --max-calls 11 --haiku55-max-tokens 16384
+```
+
+New usage.csv rows record max_tokens and stop_reason, including failed
+responses. Older rows leave those fields blank. Flag changes in token
+ceilings when comparing models across a resumed run.

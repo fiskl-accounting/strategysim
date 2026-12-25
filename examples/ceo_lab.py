@@ -100,6 +100,10 @@ def execute(args, session=None):
     if resume and args.action != "run":
         raise ValueError("--resume applies only to run")
     models = {name: EU[name] for name in args.models}
+    cap = getattr(args, "haiku55_max_tokens", None)
+    if cap is not None and ("haiku55" not in models or args.action not in ("run", "smoke")
+                            or not 1024 <= cap <= 32768):
+        raise ValueError("--haiku55-max-tokens requires haiku55, run or smoke, and 1024 to 32768 tokens")
     if len(models) != len(args.models):
         raise ValueError("Duplicate model")
     if args.action == "policy":
@@ -156,9 +160,12 @@ def execute(args, session=None):
     def connect(provider, model):
         def record(tokens):
             usage.append(dict(model=model, call=len(usage)+1, input_tokens=tokens.get("inputTokens"),
-                              output_tokens=tokens.get("outputTokens"), total_tokens=tokens.get("totalTokens")))
+                              output_tokens=tokens.get("outputTokens"), total_tokens=tokens.get("totalTokens"),
+                              max_tokens=tokens.get("maxTokens"), stop_reason=tokens.get("stopReason")))
             write(output/"usage.csv", usage)
             print(f"{len(usage)-previous}/{count} {model}", flush=True)
+        if model == EU["haiku55"] and cap is not None:
+            return bedrock(model, session=session, on_usage=record, max_tokens=cap)
         return bedrock(model, session=session, on_usage=record)
 
     specs = {k: "bedrock:"+m for k, m in models.items()}
@@ -180,6 +187,7 @@ def main():
     p.add_argument("--baseline", type=Path)
     p.add_argument("--resume", type=Path, help="Read saved lab decisions and usage into a new run")
     p.add_argument("--output", type=Path)
+    p.add_argument("--haiku55-max-tokens", type=int, help="Haiku 5.5 output ceiling per new call (default 4096)")
     p.add_argument("--max-calls", type=int, default=0)
     args = p.parse_args()
     if args.action != "baseline" and not args.account:

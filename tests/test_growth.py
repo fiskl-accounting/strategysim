@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from strategysim.growth import Deal, Limits, fixed, paced, run, simulate, summarise
-from strategysim.providers import completion
+from strategysim.providers import bedrock, completion
 
 ROOT = Path(__file__).resolve().parents[1] / "scenarios"
 
@@ -97,6 +97,13 @@ class GrowthTests(unittest.TestCase):
             for model in ("eu.anthropic.claude-haiku-5-5", "global.openai.gpt-5.6-luna"):
                 self.assertEqual(completion("bedrock", model)("hello"), "ok")
                 self.assertEqual(client.converse.call_args.kwargs["inferenceConfig"], {"maxTokens": 4096})
+            records = []
+            client.converse.return_value = {"stopReason": "max_tokens", "usage": {"outputTokens": 16384}}
+            limited = bedrock("eu.anthropic.claude-haiku-5-5", max_tokens=16384, on_usage=records.append)
+            with self.assertRaisesRegex(ValueError, "Truncated.*maxTokens=16384"):
+                limited("test")
+            self.assertEqual(client.converse.call_args.kwargs["inferenceConfig"], {"maxTokens": 16384})
+            self.assertEqual(records[0]["stopReason"], "max_tokens")
             client.converse.side_effect = RuntimeError()
             with self.assertRaises(ValueError):
                 invoke("test")
