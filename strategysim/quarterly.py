@@ -23,7 +23,7 @@ def briefing(engine, company, budget):
 
 def validate(view, plan):
     fields = {"price", "marketing", "rd", "roadmap", "rationale"}
-    if not isinstance(plan, dict) or set(plan) != fields:
+    if not isinstance(plan, dict) or set(plan) - {"targeting"} != fields:
         raise ValueError("CEO response must contain exactly " + ", ".join(sorted(fields)))
     price = finite(plan["price"], "price", *view["price_range"])
     marketing = finite(plan["marketing"], "marketing")
@@ -42,7 +42,10 @@ def validate(view, plan):
             raise ValueError("Roadmap shares must be positive")
     elif roadmap:
         raise ValueError("No roadmap allowed without R&D and named capabilities")
-    return Decision(price, marketing, rd, dict(roadmap) or None)
+    targeting = plan.get("targeting")
+    if targeting is not None:
+        targeting = allocation(tuple(view["preferences"]), targeting)
+    return Decision(price, marketing, rd, dict(roadmap) or None, targeting)
 
 
 def scripted(view, adaptive=True):
@@ -91,6 +94,7 @@ def model_adapter(complete):
             "(monthly USD numbers), roadmap (positive capability shares summing to 1, "
             "empty if no rd or no capabilities), rationale (1-500 characters). Respect "
             "price_range, max_priorities and monthly_limit for marketing plus rd. "
+            "Optionally include targeting, a map of segment IDs to marketing shares summing to one. "
             "Your plan lasts three months. Releases are keyed by due month.\n"
             + json.dumps(view, allow_nan=False))
         if view.get("scoring") == "magnitude":

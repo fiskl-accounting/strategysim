@@ -40,6 +40,14 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Test customer targeting
+
+[Compare accountants, firms and four business sizes](docs/targeting.md)
+across paired 36-month markets. Run a quick synthetic trial with
+`python -m examples.targeting --markets 2 --output runs/targeting`.
+The full experiment includes private aggregate calibration and editable
+marketing allocations.
+
 ## Product maintenance and customer satisfaction
 
 The [v0.5 economics experiment](docs/economics-v05.md) limits marketing reach,
@@ -84,7 +92,7 @@ Set a top-level JSON field such as `"policies": {"challenger": "rd-shift"}` or p
 - capability_months.csv and segment_months.csv track capability investment, product fit, subscribers and MRR in product scenarios.
 - manifest.json records the scenario digest, seed, selected policies, duration and version.
 
-See [economic assumptions and limits](docs/economic-design.md). Accounts represent expected cohort sizes, so fractions are intentional. This version uses one blended price per company and supports scripted or model-generated decisions. The seed controls market growth shocks.
+See [economic assumptions and limits](docs/economic-design.md). Accounts represent expected cohort sizes, so fractions are intentional. This version uses a company base price with optional segment multipliers and supports scripted or model-generated decisions. The seed controls market growth shocks.
 
 ## Local research
 

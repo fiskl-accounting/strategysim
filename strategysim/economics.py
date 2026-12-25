@@ -5,6 +5,7 @@ from math import isfinite, log1p
 
 @dataclass(frozen=True)
 class Economics:
+    brand_update: float = 0
     marketing_cap: float = 2.0
     maintenance_fraction: float = .25
     decay: float = .006

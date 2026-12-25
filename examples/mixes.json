@@ -1,0 +1,7 @@
+{
+  "broad": {"solo": 0.16666666666666666, "micro_2_9": 0.16666666666666666, "small_10_49": 0.16666666666666666, "medium_50_249": 0.16666666666666666, "independent": 0.16666666666666666, "firms": 0.16666666666666666},
+  "half_partners": {"solo": 0.125, "micro_2_9": 0.125, "small_10_49": 0.125, "medium_50_249": 0.125, "independent": 0.25, "firms": 0.25},
+  "direct_90": {"solo": 0.225, "micro_2_9": 0.225, "small_10_49": 0.225, "medium_50_249": 0.225, "independent": 0.05, "firms": 0.05},
+  "under_10": {"solo": 0.3, "micro_2_9": 0.3, "small_10_49": 0.1, "medium_50_249": 0.1, "independent": 0.1, "firms": 0.1},
+  "over_9": {"solo": 0.1, "micro_2_9": 0.1, "small_10_49": 0.3, "medium_50_249": 0.3, "independent": 0.1, "firms": 0.1}
+}
