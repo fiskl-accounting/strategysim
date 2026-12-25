@@ -13,3 +13,4 @@ build/
 .env.*
 scenarios/*
 !scenarios/demo.json
+!scenarios/accounting.json

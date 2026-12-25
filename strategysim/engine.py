@@ -4,6 +4,8 @@ from math import exp, log, log1p, fsum, isfinite
 from copy import deepcopy
 import random
 
+from .product import allocation, fit, validate_vector
+
 OUTSIDE = "__outside__"
 
 
@@ -26,6 +28,7 @@ class Segment:
     quality_sensitivity: float
     switching_bonus: float
     outside_weight: float
+    preferences: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,7 @@ class Company:
     rd: float
     marketing_scale: float
     rd_scale: float
+    capabilities: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,7 @@ class Decision:
     price: float
     marketing: float
     rd: float
+    rd_allocation: dict[str, float] | None = None
 
 
 @dataclass
@@ -59,6 +64,8 @@ class CompanyState:
     quality: float
     active: bool = True
     pipeline: dict[int, float] = field(default_factory=dict)
+    capabilities: dict[str, float] = field(default_factory=dict)
+    releases: dict[int, dict[str, float]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -70,12 +77,18 @@ class Scenario:
     rd_efficiency: float = 0.025
     marketing_elasticity: float = 0.7
     market_shock: float = 0.0
+    capability_names: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, raw):
         data = dict(raw)
         data.pop("notes", None)
-        data["companies"] = tuple(Company(**x) for x in data["companies"])
+        if "capability_names" in data:
+            if not isinstance(data["capability_names"], (list, tuple)):
+                raise ValueError("capability_names must be an array")
+            data["capability_names"] = tuple(data["capability_names"])
+        defaults = {"quality": 0.0} if data.get("capability_names") else {}
+        data["companies"] = tuple(Company(**(defaults | x)) for x in data["companies"])
         data["segments"] = tuple(Segment(**x) for x in data["segments"])
         return cls(**data)
 
@@ -97,7 +110,11 @@ class Engine:
         finite(scenario.rd_efficiency, "rd_efficiency", maximum=1)
         finite(scenario.marketing_elasticity, "marketing_elasticity", maximum=5)
         finite(scenario.market_shock, "market_shock", maximum=1)
+        keys = scenario.capability_names
+        if any(not isinstance(k, str) or not k.strip() for k in keys) or len(set(keys)) != len(keys):
+            raise ValueError("Capability names must be unique nonempty strings")
         for s in self.segments.values():
+            validate_vector(s.preferences, keys, s.id + ".preferences", shares=bool(keys))
             for k in ("outside", "price_sensitivity", "quality_sensitivity", "switching_bonus"):
                 finite(getattr(s,k), k)
             finite(s.monthly_growth, "monthly_growth", maximum=1)
@@ -106,6 +123,7 @@ class Engine:
             for k in ("outside_weight","price_reference"):
                 finite(getattr(s,k), k, minimum=1e-9)
         for c in self.companies.values():
+            validate_vector(c.capabilities, keys, c.id + ".capabilities")
             for k in ("cash","fixed_cost","unit_cost","marketing","rd"):
                 finite(getattr(c,k), k)
             for k in ("price","marketing_scale","rd_scale"):
@@ -115,16 +133,40 @@ class Engine:
                 raise ValueError("Each company needs exact segment keys for customers and awareness")
             for value in c.customers.values(): finite(value,"customers")
             for value in c.awareness.values(): finite(value,"awareness", minimum=1e-12, maximum=1)
-        self.state = {i:CompanyState(c.cash,c.price,c.quality) for i,c in self.companies.items()}
+        self.state = {i:CompanyState(c.cash,c.price,fsum(c.capabilities.values())/len(keys) if keys else c.quality, capabilities=dict(c.capabilities)) for i,c in self.companies.items()}
         self.holdings = {s:{OUTSIDE:seg.outside, **{i:c.customers[s] for i,c in self.companies.items()}} for s,seg in self.segments.items()}
+
+    def product_fit(self, company_id, segment_id):
+        state = self.state[company_id]
+        if not self.scenario.capability_names:
+            return state.quality
+        return fit(state.capabilities, self.segments[segment_id].preferences)
+
+    def product_rows(self, decisions=None):
+        """Closing product scores, fit and accounts by segment, plus R&D paid this month."""
+        keys = self.scenario.capability_names
+        products, segments = [], []
+        if keys:
+            for i, state in self.state.items():
+                d = (decisions or {}).get(i)
+                shares = allocation(keys, d.rd_allocation) if d else {}
+                for key in keys:
+                    products.append(dict(month=self.month, company=i, capability=key,
+                                         score=state.capabilities[key], rd_spend=d.rd*shares[key] if d else 0))
+                for sid, holdings in self.holdings.items():
+                    segments.append(dict(month=self.month, company=i, segment=sid,
+                                         fit=self.product_fit(i, sid), customers=holdings[i],
+                                         mrr=holdings[i]*state.price, active=state.active))
+        return products, segments
 
     def observe(self, company_id):
         """Policy contract: own state and public competitor price/quality/customer estimates only."""
         own = self.state[company_id]
         return {"month":self.month, "own":asdict(own),
+                "preferences":{sid:dict(seg.preferences) for sid,seg in self.segments.items()},
                 "own_customers":{s:h[company_id] for s,h in self.holdings.items()},
                 "own_fixed_cost":self.companies[company_id].fixed_cost,
-                "competitors":{i:{"price":v.price,"quality":v.quality,"active":v.active,
+                "competitors":{i:{"capabilities":dict(v.capabilities),"price":v.price,"quality":v.quality,"active":v.active,
                                   "customers":fsum(h[i] for h in self.holdings.values())}
                                for i,v in self.state.items() if i != company_id}}
 
@@ -151,7 +193,11 @@ class Engine:
         active = {i for i,v in self.state.items() if v.active}
         if set(decisions) != active:
             raise ValueError("Provide exactly one decision per active company")
+        keys = self.scenario.capability_names
+        plans = {}
         for i,d in decisions.items():
+            if keys or d.rd_allocation is not None:
+                plans[i] = allocation(keys, d.rd_allocation)
             finite(d.price,"price",minimum=1e-9)
             finite(d.marketing,"marketing"); finite(d.rd,"rd")
             available = max(0,self.state[i].cash-self.companies[i].fixed_cost)
@@ -164,9 +210,16 @@ class Engine:
         for i in ids:
             v,c,d = self.state[i],self.companies[i],decisions[i]
             v.price = d.price
-            v.quality = min(1.0,v.quality+v.pipeline.pop(self.month,0))
-            due = self.month+self.scenario.rd_delay
-            v.pipeline[due] = self.scenario.rd_efficiency*log1p(d.rd/c.rd_scale)
+            due = self.month + self.scenario.rd_delay
+            gain = self.scenario.rd_efficiency * log1p(d.rd / c.rd_scale)
+            if keys:
+                for key, delta in v.releases.pop(self.month, {}).items():
+                    v.capabilities[key] = min(1.0, v.capabilities[key] + delta)
+                v.quality = fsum(v.capabilities.values()) / len(keys)
+                v.releases[due] = {key: gain * plans[i][key] for key in keys}
+            else:
+                v.quality = min(1.0, v.quality + v.pipeline.pop(self.month, 0))
+                v.pipeline[due] = gain
         market_rows = []
         flow_rows = []
         for sid,s in self.segments.items():
@@ -180,7 +233,7 @@ class Engine:
             for i in ids:
                 c,v,d = self.companies[i],self.state[i],decisions[i]
                 u[i] = (log(c.awareness[sid])-s.price_sensitivity*log(v.price/s.price_reference)
-                        +s.quality_sensitivity*v.quality
+                        +s.quality_sensitivity*self.product_fit(i, sid)
                         +self.scenario.marketing_elasticity*log1p(d.marketing/c.marketing_scale))
             def move(src,dst,count,reason):
                 if count:
@@ -226,6 +279,7 @@ class Engine:
             if v.cash < 0:
                 v.active=False
                 v.pipeline.clear()
+                v.releases.clear()
                 # Negative cash denotes an unmet funding gap, not bank credit.
                 for sid,h in self.holdings.items():
                     n=h[i]
