@@ -40,6 +40,22 @@ def fixed(share):
     return lambda view: dict(direct_share=share, spend_fraction=1, rationale="Fixed allocation")
 
 
+def parse_response(reply):
+    """Accept one JSON object with optional prose or Markdown around it."""
+    text = reply.strip().lstrip("\ufeff").strip()
+    if not text:
+        raise ValueError("Empty model response (no text)")
+    start = text.find("{")
+    if start < 0:
+        raise ValueError(f"No JSON object in response ({len(text)} characters)")
+    if "[" in text[:start] or "}" in text[:start]:
+        raise ValueError("Expected one decision object, not an array or fragment")
+    result, end = json.JSONDecoder().raw_decode(text, start)
+    if any(c in text[end:] for c in "{}[]"):
+        raise ValueError("Ambiguous response. Expected exactly one decision object")
+    return result
+
+
 def model_policy(complete, mode="classic", name="model"):
     def decide(view):
         prompt = (
@@ -54,12 +70,9 @@ def model_policy(complete, mode="classic", name="model"):
         if mode != "classic":
             prompt = prompt.rstrip() + ev.instructions(mode) + "\n"
         reply = complete(prompt + json.dumps(view, allow_nan=False)).strip()
-        lines = reply.splitlines()
-        if len(lines) >= 3 and lines[0].lower() in ("```", "```json") and lines[-1] == "```":
-            reply = "\n".join(lines[1:-1])
         context = f"{name} Q{(view['month']-1)//3+1}"
         try:
-            plan = json.loads(reply)
+            plan = parse_response(reply)
             # Project live forecasts onto the contract only if every field is present.
             if mode == "forecast" and isinstance(plan, dict):
                 keys = ev.decision_keys(mode)
@@ -217,8 +230,22 @@ def capacity_sweep(d, limits):
             yield dict(slots=slots, spending=rule, winner="|".join(winners), **gains)
 
 
-def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mode="classic"):
-    calls = len(specs)*((d.months+2)//3)
+def save_decisions(output, log):
+    temp = output/"decisions.tmp"
+    temp.write_text(json.dumps(log, indent=2, allow_nan=False), encoding="utf-8")
+    temp.replace(output/"decisions.json")
+
+
+def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mode="classic",
+        saved=None, initialise=None):
+    saved = saved or {}
+    quarters = (d.months+2)//3
+    for name, plans in saved.items():
+        if name not in specs or not isinstance(plans, list) or len(plans) > quarters:
+            raise ValueError("Invalid checkpoint")
+        for plan in plans:
+            validate(plan, mode)
+    calls = len(specs)*quarters - sum(map(len, saved.values()))
     if calls > max_calls:
         raise ValueError(f"Up to {calls} model calls required. Set --max-calls explicitly.")
     if replay is not None and specs:
@@ -227,7 +254,20 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
     for name, spec in specs.items():
         if name in policies or not name.isidentifier() or ":" not in spec:
             raise ValueError("Use a unique identifier and provider:model")
-        policies[name] = model_policy((connect or completion)(*spec.split(":", 1)), mode, name)
+        prior = saved.get(name, [])
+        live = None if len(prior) == quarters else model_policy(
+            (connect or completion)(*spec.split(":", 1)), mode, name)
+
+        def decide(view, label=name, cached=prior, request=live):
+            index = (view["month"]-1)//3
+            if index < len(cached):
+                return cached[index]
+            plan = request(view)
+            log.setdefault(label, []).append(plan)
+            save_decisions(output, log)
+            return plan
+
+        policies[name] = decide
     if replay is not None:
         if not isinstance(replay, dict) or not replay:
             raise ValueError("Expected saved strategies")
@@ -237,7 +277,11 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
                 raise ValueError("Invalid replay")
             policies[name] = lambda view, saved=plans: saved[(view["month"]-1)//3]
     output.mkdir(parents=True, exist_ok=False)
-    results, months, log, scores, packs = [], [], {}, [], {}
+    results, months, log, scores, packs = [], [], deepcopy(saved), [], {}
+    if initialise:
+        initialise(output)
+    if saved:
+        save_decisions(output, log)
     for name, policy in policies.items():
         level = mode if name in specs else "classic"
         if replay is not None and replay[name] and isinstance(replay[name][0], dict):
@@ -262,7 +306,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
             raise ValueError("Unexpected replay duration")
         results.append(dict(strategy=name, **summarise(rows, limits)))
         months.extend(dict(strategy=name, **r) for r in rows)
-        (output/"decisions.json").write_text(json.dumps(log, indent=2), encoding="utf-8")
+        save_decisions(output, log)
         (output/"board_packs.json").write_text(json.dumps(packs, indent=2), encoding="utf-8")
     write(output/"evaluation.csv", scores)
     write(output/"summary.csv", results)

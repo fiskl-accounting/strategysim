@@ -74,7 +74,7 @@ class LabTests(unittest.TestCase):
                 self.assertEqual("history" in views[1]["board"], mode != "board")
 
     def test_budget_before_aws(self):
-        args = SimpleNamespace(action="run", models=list(lab.EU), max_calls=35, global_luna=False)
+        args = SimpleNamespace(action="run", models=list(lab.EU), max_calls=35, global_luna=False, information="forecast")
         with self.assertRaisesRegex(ValueError, "36"):
             lab.execute(args)
 
@@ -118,3 +118,51 @@ class LabTests(unittest.TestCase):
             ledger.write_text(ledger.read_text().replace("6000.0,", "6001.0,", 1))
             with self.assertRaisesRegex(ValueError, "mismatch"):
                 lab.baseline(old, self.d, self.l)
+
+    def test_response_formatting(self):
+        raw = json.dumps(decision())
+        for text in (raw, "Here is my plan.\n```json\n"+raw+"\n```", "\ufeff"+raw):
+            self.assertEqual(growth.parse_response(text), decision())
+        for text in ("", "unavailable", raw+raw, "["+raw+"]", '{"bad": '+raw):
+            with self.assertRaises(ValueError):
+                growth.parse_response(text)
+
+    @patch("examples.ceo_lab.check")
+    def test_resume_old_run_then_partial_quarter(self, check):
+        requests = []
+
+        def connect(model, session, on_usage):
+            def complete(prompt):
+                requests.append(model)
+                on_usage({"totalTokens": 123})
+                if len(requests) in (13, 16):
+                    return ""
+                return "My decision is " + json.dumps(decision(model))
+            return complete
+
+        with TemporaryDirectory() as folder, patch("examples.ceo_lab.bedrock", connect):
+            old, one, two, three = [Path(folder)/n for n in ("old", "one", "two", "three")]
+            growth.run(self.d, self.l, old, {}, replay={n: [growth.fixed(.5)(None)]*12
+                       for n in ("nova", "haiku", *growth.STRATEGIES)})
+            args = SimpleNamespace(action="run", models=list(lab.EU), max_calls=36,
+                                   global_luna=False, baseline=old, output=one,
+                                   account="123456789012", information="forecast")
+            with self.assertRaisesRegex(ValueError, "haiku Q1.*Empty"):
+                lab.execute(args)
+            (one/"checkpoint.json").unlink()  # simulate pre-checkpoint v0.9
+            original = (one/"decisions.json").read_bytes()
+            args.resume, args.output, args.max_calls = one, two, 23
+            with self.assertRaisesRegex(ValueError, "24"):
+                lab.execute(args)
+            args.max_calls = 24
+            with self.assertRaisesRegex(ValueError, "haiku Q3.*Empty"):
+                lab.execute(args)
+            self.assertEqual(len(json.loads((two/"decisions.json").read_text())["haiku"]), 2)
+            args.resume, args.output, args.max_calls = two, three, 22
+            lab.execute(args)
+            self.assertEqual(requests.count(lab.EU["nova"]), 12)
+            self.assertEqual(len(requests), 38)
+            self.assertEqual((one/"decisions.json").read_bytes(), original)
+            self.assertEqual(len((three/"usage.csv").read_text().splitlines()), 39)
+            self.assertEqual(len(json.loads((three/"board_packs.json").read_text())["haiku"]), 12)
+            self.assertIn("haiku55,current haiku,", (three/"comparison.csv").read_text())

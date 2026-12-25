@@ -81,3 +81,21 @@ fields when all required values are valid. Replay stays strict. Missing or
 renamed fields stop the run with the entrant, quarter and field names.
 No guesses or automatic retries are made. Reproduce with a one-call smoke
 test for just the affected model. The runner does not save rejected replies.
+
+### Resume an interrupted tournament
+
+Pass the interrupted run directory and the same model list, information mode
+and baseline. The cap covers **new** requests. For example, if Nova completed
+12 decisions and Haiku failed on its first reply, allow 24 more requests.
+
+```sh
+python -m examples.ceo_lab run --models nova haiku haiku55 --resume runs/lab-run-YYYYMMDD-HHMMSS --max-calls 24
+```
+
+The runner writes to a fresh folder, carries forward usage including failed
+responses and rebuilds each CEO's memory by replaying accepted decisions.
+Each new valid model decision is saved atomically. Resume again from the
+newest folder if interrupted. Older v0.9 folders only saved completed CEOs
+and lack configuration metadata, so use the same original scenario.
+Surrounding prose and Markdown are accepted for a single JSON object.
+Empty responses, ambiguous objects and invalid values stop the run.

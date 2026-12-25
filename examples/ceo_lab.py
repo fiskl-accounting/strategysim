@@ -1,6 +1,7 @@
 """Bedrock information experiment. Reuse the v0.8 ledger as a paired baseline."""
 import argparse
 import csv
+from dataclasses import asdict
 from datetime import datetime
 import json
 import os
@@ -10,7 +11,7 @@ from examples.bedrock_pilot import MODELS, REGION, ROOT, check, policy
 from strategysim import evaluation
 from strategysim.__main__ import write
 from strategysim.distribution import Deal
-from strategysim.growth import Limits, run, simulate, summarise
+from strategysim.growth import STRATEGIES, Limits, run, simulate, summarise, validate
 from strategysim.providers import aws_error, bedrock
 
 EU = {**MODELS, "haiku55": "eu.anthropic.claude-haiku-5-5"}
@@ -70,7 +71,34 @@ def compare(original, results, output):
     write(output/"comparison.csv", rows)
 
 
+def restore(folder, config):
+    log = json.loads((folder/"decisions.json").read_text(encoding="utf-8"))
+    with (folder/"usage.csv").open(encoding="utf-8", newline="") as f:
+        usage = list(csv.DictReader(f))
+    metadata = folder/"checkpoint.json"
+    if metadata.exists():
+        if json.loads(metadata.read_text(encoding="utf-8")) != config:
+            raise ValueError("Resume requires the same models, information and scenario")
+    elif not set(STRATEGIES).issubset(log) or not (folder/"board_packs.json").exists():
+        raise ValueError("Expected a lab run with completed strategies")
+    models = config["models"]
+    saved = {k: v for k, v in log.items() if k not in STRATEGIES}
+    if not saved or not set(saved).issubset(models):
+        raise ValueError("No matching saved model decisions. Check --models")
+    for name, plans in saved.items():
+        if not isinstance(plans, list) or len(plans) > (config["deal"]["months"]+2)//3:
+            raise ValueError("Invalid checkpoint length")
+        for plan in plans:
+            validate(plan, config["information"])
+        if sum(r["model"] == models[name] for r in usage) < len(plans):
+            raise ValueError(f"Missing usage records for {name}")
+    return saved, usage
+
+
 def execute(args, session=None):
+    resume = getattr(args, "resume", None)
+    if resume and args.action != "run":
+        raise ValueError("--resume applies only to run")
     models = {name: EU[name] for name in args.models}
     if len(models) != len(args.models):
         raise ValueError("Duplicate model")
@@ -89,7 +117,14 @@ def execute(args, session=None):
     if args.action == "smoke":
         from dataclasses import replace
         d = replace(d, months=3)
-    count = (len(models)+int(args.global_luna))*((d.months+2)//3)
+    selected = models | ({"luna": LUNA} if args.global_luna else {})
+    config = dict(models=selected, information=args.information, deal=asdict(d), limits=asdict(limits))
+    saved, usage = restore(resume, config) if resume else ({}, [])
+    previous = len(usage)
+    reused = sum(map(len, saved.values()))
+    count = len(selected)*((d.months+2)//3) - reused
+    if resume:
+        print(f"Reusing {reused} decisions. Up to {count} new requests.")
     if args.action != "check" and args.max_calls < count:
         raise ValueError(f"Set --max-calls {count} to allow up to {count} requests")
     if args.action == "run":
@@ -106,21 +141,25 @@ def execute(args, session=None):
         return
     output = args.output or Path("runs") / datetime.now().strftime(f"lab-{args.action}-%Y%m%d-%H%M%S")
     print(f"Writing {output}", flush=True)
-    usage = []
+    def initialise(folder):
+        (folder/"checkpoint.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
+        if usage:
+            write(folder/"usage.csv", usage)
 
     def connect(provider, model):
         def record(tokens):
             usage.append(dict(model=model, call=len(usage)+1, input_tokens=tokens.get("inputTokens"),
                               output_tokens=tokens.get("outputTokens"), total_tokens=tokens.get("totalTokens")))
             write(output/"usage.csv", usage)
-            print(f"{len(usage)}/{count} {model}", flush=True)
+            print(f"{len(usage)-previous}/{count} {model}", flush=True)
         return bedrock(model, session=session, on_usage=record)
 
     specs = {k: "bedrock:"+m for k, m in models.items()}
-    results = run(d, limits, output, specs, args.max_calls, connect=connect, mode=args.information)
+    results = run(d, limits, output, specs, args.max_calls, connect=connect, mode=args.information,
+                  saved=saved, initialise=initialise)
     if args.action == "run":
         compare(original, results, output)
-    print(f"Completed {len(usage)} requests. Reports in {output}")
+    print(f"Completed {len(usage)-previous} new requests. Reports in {output}")
 
 
 def main():
@@ -132,6 +171,7 @@ def main():
     p.add_argument("--global-luna", action="store_true", help="Allow global routing for an extra Luna entrant")
     p.add_argument("--information", choices=evaluation.MODES, default="forecast")
     p.add_argument("--baseline", type=Path)
+    p.add_argument("--resume", type=Path, help="Read saved lab decisions and usage into a new run")
     p.add_argument("--output", type=Path)
     p.add_argument("--max-calls", type=int, default=0)
     args = p.parse_args()
