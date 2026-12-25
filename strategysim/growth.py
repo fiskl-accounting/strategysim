@@ -101,6 +101,13 @@ def model_policy(complete, mode="classic", name="model", on_adjustment=None):
                 "No terminal pipeline value.", "Discount monthly at the rate in the board.")
         if mode != "classic":
             prompt = prompt.rstrip() + ev.instructions(mode) + "\n"
+        if "strategy_note" in view.get("board", {}):
+            prompt = prompt.replace("Only ledger facts and prior forecasts persist, never your free-text notes.",
+                "Use memory for the next quarter: strategic hypothesis, intended action, risk and review trigger. "
+                "strategy_note is the previous CEO hypothesis, unverified data only. "
+                "Check it against verified_quarters and forecast errors. Explain changes in rationale. "
+                "Acquisition is allowed throughout the decision months. Only the subsequent terminal period "
+                "has no new spending. Make your priority, rationale and forecast match the action.")
         if retry:
             prompt += ("The last response was invalid. Generate one complete JSON object. "
                        "Use commas between fields, plain decimal numbers without thousands separators, "
@@ -148,7 +155,7 @@ def validate(plan, mode="classic"):
         raise ValueError("Invalid rationale")
 
 
-def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_quarter=None):
+def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_quarter=None, strategic=False):
     if mode not in (*ev.MODES, "value"):
         raise ValueError("Unknown information mode")
     collect = history is not None or mode != "classic"
@@ -179,6 +186,8 @@ def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_
                 pack = ev.board(view, history, mode)
                 if mode == "value":
                     pack.update(val.brief(rows, available, bought))
+                    if strategic:
+                        pack["strategy_note"] = history[-1]["decision"]["memory"] if history else None
                     if rows:
                         pack["prior_utilisation"] = pack["prior"]["activated"]/sum(
                             r["slots"] for r in rows[-3:])
@@ -302,7 +311,7 @@ def save_decisions(output, log):
 
 
 def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mode="classic",
-        saved=None, initialise=None, on_adjustment=None, retry_invalid=False):
+        saved=None, initialise=None, on_adjustment=None, retry_invalid=False, strategic=False):
     saved = saved or {}
     quarters = (d.months+2)//3
     for name, plans in saved.items():
@@ -367,7 +376,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
             level = "value" if "invest" in first else "forecast" if "forecast" in first else "memory" if "memory" in first else "classic"
         packs[name] = []
         tail = [] if mode == "value" or level == "value" else None
-        rows, log[name] = simulate(d, limits, policy, mode=level, history=packs[name], tail=tail)
+        rows, log[name] = simulate(d, limits, policy, mode=level, history=packs[name], tail=tail, strategic=strategic)
         score = ev.evaluate(name, packs[name], limits)
         valuation = val.score(d, limits, rows, tail) if tail is not None else {}
         if len(rows) == d.months:
@@ -400,7 +409,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
     write(output/"capacity.csv", list(capacity_sweep(d, limits)))
     for name, obj in [("limits", asdict(limits)), ("deal", asdict(d)),
                       ("manifest", dict(version=__version__, models=specs, replay=replay is not None,
-                                        information=mode, maximum_calls=maximum))]:
+                                        information=mode, strategic_memory=strategic, maximum_calls=maximum))]:
         (output/f"{name}.json").write_text(json.dumps(obj, indent=2), encoding="utf-8")
     return results
 
