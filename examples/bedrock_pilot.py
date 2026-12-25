@@ -25,9 +25,9 @@ def resources(account, model):
     return profile, [f"arn:aws:bedrock:{r}::foundation-model/{base}" for r in DESTINATIONS]
 
 
-def policy(account):
+def policy(account, models=None):
     statements = []
-    for model in MODELS.values():
+    for model in (models or MODELS).values():
         profile, foundations = resources(account, model)
         statements.extend([
             dict(Effect="Allow", Action=["bedrock:GetInferenceProfile", "bedrock:InvokeModel"],
