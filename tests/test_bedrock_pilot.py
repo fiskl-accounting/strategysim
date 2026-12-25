@@ -93,3 +93,41 @@ class PilotTests(unittest.TestCase):
                 Limits(**json.loads((path/"limits.json").read_text())), replay, {},
                 replay=json.loads((path/"decisions.json").read_text()))
             self.assertEqual((path/"months.csv").read_bytes(), (replay/"months.csv").read_bytes())
+
+    @patch("examples.bedrock_pilot.bedrock")
+    def test_isolated_smoke(self, connect):
+        aws = session()
+        connect.return_value.return_value = json.dumps(
+            dict(direct_share=.5, spend_fraction=.5, rationale="Check one model"))
+        with TemporaryDirectory() as tmp:
+            pilot(aws, ACCOUNT, "smoke", Path(tmp)/"one", 1, "haiku")
+        aws.client.return_value.get_inference_profile.assert_called_once_with(
+            inferenceProfileIdentifier=MODELS["haiku"])
+        self.assertEqual(connect.call_args.args[0], MODELS["haiku"])
+        connect.return_value.assert_called_once()
+        with self.assertRaises(ValueError):
+            pilot(aws, ACCOUNT, "run", None, 24, "nova")
+
+    def test_denial_identifies_action_without_identity(self):
+        from strategysim.providers import aws_error, bedrock
+        class Denied(Exception):
+            operation_name = "GetInferenceProfile"
+            response = {
+                "Error": {"Code": "AccessDeniedException",
+                          "Message": f"User arn:aws:iam::{ACCOUNT}:user/private-name denied "
+                                     f"bedrock:InvokeModel on arn:aws:bedrock:eu-west-1:{ACCOUNT}:inference-profile/test"},
+                "ResponseMetadata": {"RequestId": "example-id"}}
+        self.assertIn("GetInferenceProfile", aws_error(Denied()))
+        errors = Mock()
+        errors.ClientError = errors.BotoCoreError = Denied
+        aws = session()
+        aws.client.return_value.converse.side_effect = Denied()
+        with patch.dict(sys.modules, {"boto3": Mock(), "botocore.config": Mock(),
+                                      "botocore.exceptions": errors}):
+            with self.assertRaises(ValueError) as caught:
+                bedrock(MODELS["nova"], session=aws)("private prompt")
+        message = str(caught.exception)
+        for token in ("Converse", MODELS["nova"], "bedrock:InvokeModel", "example-id"):
+            self.assertIn(token, message)
+        for token in (ACCOUNT, "private-name", "private prompt"):
+            self.assertNotIn(token, message)

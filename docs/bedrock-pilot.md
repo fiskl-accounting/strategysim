@@ -121,3 +121,21 @@ python -m strategysim.growth runs/bedrock-run/deal.json runs/bedrock-run/limits.
 - [Geographic inference permissions](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html)
 - [Nova 2 Lite](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html)
 - [Claude Haiku 4.5](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html)
+
+## Isolate an access denial
+
+Both smoke and run repeat the metadata checks. The last progress line identifies
+the request. Check usage.csv in the previous output folder for any model that
+already returned a response. An unsuccessful run may have created the folder.
+Use a new output path for retries. Each command below can make one paid call.
+
+```sh
+python -m examples.bedrock_pilot smoke --account "$SIM_ACCOUNT" --only nova --max-calls 1 --output "runs/nova-$(date +%s)"
+python -m examples.bedrock_pilot smoke --account "$SIM_ACCOUNT" --only haiku --max-calls 1 --output "runs/haiku-$(date +%s)"
+```
+
+A GetInferenceProfile denial concerns profile metadata. A Converse denial can
+involve bedrock:InvokeModel on the profile or a routed foundation model, a
+regional organisation restriction, or first-use requirements. Check the
+specific AWS message before changing permissions. The tool masks common caller
+ARNs and account numbers. Review remaining identifiers before sharing logs.
