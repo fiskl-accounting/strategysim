@@ -11,7 +11,7 @@ from . import __version__
 from .__main__ import write
 from .distribution import Deal
 from .engine import finite
-from . import evaluation as ev
+from . import evaluation as ev, valuation as val
 from .providers import completion
 
 
@@ -89,6 +89,12 @@ def model_policy(complete, mode="classic", name="model", on_adjustment=None):
             "over migration_months. Ready clients share onboarding slots proportionally. "
             "Firm exits remove managed clients and pending migrations. Positive monthly operating "
             "contribution replenishes spending by the reinvest fraction. No terminal pipeline value.\n")
+        if mode == "value":
+            prompt = prompt.replace("Maximise ending cash over the stated horizon.",
+                "Maximise closing cash plus discounted operating cash flow over the terminal months "
+                "from existing customers and pipeline with no new spending on acquisition or upgrades. "
+                "Churn, queued onboarding, migrations, costs and scheduled upgrades continue.").replace(
+                "No terminal pipeline value.", "Discount monthly at the rate in the board.")
         if mode != "classic":
             prompt = prompt.rstrip() + ev.instructions(mode) + "\n"
         reply = complete(prompt + json.dumps(view, allow_nan=False)).strip()
@@ -96,9 +102,9 @@ def model_policy(complete, mode="classic", name="model", on_adjustment=None):
         try:
             plan = parse_response(reply)
             changes = []
-            if mode in ("forecast", "memory") and isinstance(plan, dict):
+            if mode in ("forecast", "memory", "value") and isinstance(plan, dict):
                 changes = prepare_notes(plan, view)
-            if mode == "forecast" and isinstance(plan, dict):
+            if mode in ("forecast", "value") and isinstance(plan, dict):
                 keys = ev.decision_keys(mode)
                 if set(keys) < set(plan):
                     extras = json.dumps(sorted(set(plan)-set(keys)))
@@ -131,8 +137,8 @@ def validate(plan, mode="classic"):
         raise ValueError("Invalid rationale")
 
 
-def simulate(d, limits, policy, *, mode="classic", history=None):
-    if mode not in ev.MODES:
+def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_quarter=None):
+    if mode not in (*ev.MODES, "value"):
         raise ValueError("Unknown information mode")
     collect = history is not None or mode != "classic"
     if history is None:
@@ -148,16 +154,33 @@ def simulate(d, limits, policy, *, mode="classic", history=None):
     terms = asdict(d)
     for k in ("businesses", "firms", "portal_investment", "direct_investment"):
         del terms[k]
-    for m in range(1, d.months+1):
-        if m % 3 == 1:
+    bought = None
+    original = limits
+    for m in range(1, d.months+1+(val.MONTHS if tail is not None else 0)):
+        limits = val.capacity(original, m, bought)
+        cost = 0
+        if m > d.months:
+            plan = fixed(0)(None) | {"spend_fraction": 0}
+        elif m % 3 == 1:
             view = dict(month=m, terms=dict(terms), limits=asdict(limits), cash=cash,
                         spendable=available, last_quarter=[dict(r) for r in rows[-3:]])
             if collect:
                 pack = ev.board(view, history, mode)
+                if mode == "value":
+                    pack.update(val.brief(rows, available, bought))
+                    if rows:
+                        pack["prior_utilisation"] = pack["prior"]["activated"]/sum(
+                            r["slots"] for r in rows[-3:])
                 if mode != "classic":
                     view["board"] = deepcopy(pack)
             plan = policy(view)
             validate(plan, mode)
+            if plan.get("invest") or buy_quarter == (m-1)//3+1:
+                if bought is not None or available < val.COST:
+                    raise ValueError("Upgrade unavailable")
+                bought, cost = m, val.COST
+                available -= cost
+                cash -= cost
             plans.append(dict(plan))
         spend = min(available, limits.monthly_sales_limit) * plan["spend_fraction"]
         direct_cost = spend * plan["direct_share"]
@@ -202,10 +225,15 @@ def simulate(d, limits, policy, *, mode="classic", history=None):
                          waiting_managed=waiting_p, activated_direct=new_d, activated_managed=new_p,
                          direct=direct, managed=managed, mrr=mrr, service_and_migration=costs,
                          operating=operating, recycled=recycled, spendable=available, cash=cash))
-        if collect and (m % 3 == 0 or m == d.months or cash < 0):
+        if mode == "value" or buy_quarter is not None:
+            rows[-1].update(investment=cost, slots=limits.onboarding_slots)
+        if collect and m <= d.months and (m % 3 == 0 or m == d.months or cash < 0):
             history.append(ev.record(pack, plan, rows[(m-1)//3*3:]))
         if cash < 0:
             break
+    if tail is not None:
+        tail.extend(rows[d.months:])
+        del rows[d.months:]
     return rows, plans
 
 
@@ -213,12 +241,12 @@ def summarise(rows, limits):
     last = rows[-1]
     spend = sum(r["direct_spend"]+r["firm_spend"] for r in rows)
     return dict(months=last["month"], solvent=last["cash"] >= 0, acquisition=spend,
-                reinvested=max(0, spend-limits.budget), cash=last["cash"],
+                reinvested=max(0, spend+sum(r.get("investment", 0) for r in rows)-limits.budget), cash=last["cash"],
                 contribution=last["cash"]-limits.budget, mrr=last["mrr"],
                 paying=last["direct"]+last["managed"], active_firms=last["firms"],
                 waiting=last["waiting_direct"]+last["waiting_managed"],
                 months_at_capacity=sum(r["activated_direct"]+r["activated_managed"]
-                                       >= limits.onboarding_slots-1e-7 for r in rows))
+                                       >= r.get("slots", limits.onboarding_slots)-1e-7 for r in rows))
 
 
 def paced(share):
@@ -289,6 +317,8 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
             if index < len(cached):
                 return cached[index]
             plan = request(view)
+            if plan.get("invest") and not view["board"]["can_invest"]:
+                raise ValueError(f"{label} Q{index+1} upgrade unavailable")
             log.setdefault(label, []).append(plan)
             save_decisions(output, log)
             return plan
@@ -312,28 +342,35 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
         level = mode if name in specs else "classic"
         if replay is not None and replay[name] and isinstance(replay[name][0], dict):
             first = replay[name][0]
-            level = "forecast" if "forecast" in first else "memory" if "memory" in first else "classic"
+            level = "value" if "invest" in first else "forecast" if "forecast" in first else "memory" if "memory" in first else "classic"
         packs[name] = []
-        rows, log[name] = simulate(d, limits, policy, mode=level, history=packs[name])
+        tail = [] if mode == "value" or level == "value" else None
+        rows, log[name] = simulate(d, limits, policy, mode=level, history=packs[name], tail=tail)
         score = ev.evaluate(name, packs[name], limits)
+        valuation = val.score(d, limits, rows, tail) if tail is not None else {}
         if len(rows) == d.months:
             def pause_last(view):
                 index = (view["month"]-1)//3
                 plan = log[name][index]
                 fraction = 0 if index == len(log[name])-1 else plan["spend_fraction"]
+                if level == "value":
+                    return plan | dict(spend_fraction=fraction)
                 return dict(spend_fraction=fraction, direct_share=plan["direct_share"],
                             rationale="Replay with final quarter paused")
 
-            paused, _ = simulate(d, limits, pause_last)
+            paused, _ = simulate(d, limits, pause_last, mode="value" if level == "value" else "classic")
             score.update(pause_contribution_delta=paused[-1]["cash"]-rows[-1]["cash"],
                          pause_mrr_delta=paused[-1]["mrr"]-rows[-1]["mrr"])
         scores.append(score)
         if replay is not None and len(log[name]) != len(replay[name]):
             raise ValueError("Unexpected replay duration")
-        results.append(dict(strategy=name, **summarise(rows, limits)))
+        results.append(dict(strategy=name, **summarise(rows, limits), **valuation))
         months.extend(dict(strategy=name, **r) for r in rows)
         save_decisions(output, log)
         (output/"board_packs.json").write_text(json.dumps(packs, indent=2), encoding="utf-8")
+    if mode == "value":
+        write(output/"valuation.csv", sorted(results, key=lambda r: -r["value_score"]))
+        (output/"valuation.json").write_text(json.dumps(val.brief([], limits.budget, None), indent=2))
     write(output/"evaluation.csv", scores)
     write(output/"summary.csv", results)
     write(output/"months.csv", months)
@@ -352,7 +389,7 @@ def main():
     p.add_argument("limits", type=Path)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--entrant", action="append", default=[], metavar="LABEL=PROVIDER:MODEL")
-    p.add_argument("--information", choices=ev.MODES, default="classic")
+    p.add_argument("--information", choices=(*ev.MODES, "value"), default="classic")
     p.add_argument("--max-calls", type=int, default=0)
     p.add_argument("--replay", type=Path)
     args = p.parse_args()

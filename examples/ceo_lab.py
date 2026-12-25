@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 from examples.bedrock_pilot import MODELS, REGION, ROOT, check, policy
-from strategysim import evaluation
+from strategysim import evaluation, valuation
 from strategysim.__main__ import write
 from strategysim.distribution import Deal
 from strategysim.growth import STRATEGIES, Limits, run, simulate, summarise, validate
@@ -18,22 +18,54 @@ EU = {**MODELS, "haiku55": "eu.anthropic.claude-haiku-5-5"}
 LUNA = "global.openai.gpt-5.6-luna"
 
 
-def baseline(folder, deal, limits):
+def baseline(folder, deal, limits, value=False):
     """Verify every prior balance and action against this engine before paid calls."""
     decisions = json.loads((folder/"decisions.json").read_text(encoding="utf-8"))
     with (folder/"months.csv").open(encoding="utf-8", newline="") as f:
         ledger = list(csv.DictReader(f))
     results = {}
-    for name in ("direct", "accountant", "hybrid", "nova", "haiku"):
+    names = ("direct", "accountant", "hybrid", "nova", "haiku")
+    for name in names + (("haiku55",) if value else ()):
         history = []
         plans = decisions[name]
-        rows, log = simulate(deal, limits, lambda v: plans[(v["month"]-1)//3], history=history)
+        mode = "forecast" if value and name not in STRATEGIES else "classic"
+        tail = []
+        rows, log = simulate(deal, limits, lambda v: plans[(v["month"]-1)//3],
+                             history=history, mode=mode, tail=tail)
         actual = [r for r in ledger if r["strategy"] == name]
         if len(log) != len(plans) or len(rows) != len(actual) or any(
                 abs(row[k]-float(old[k])) > 1e-6 for row, old in zip(rows, actual) for k in row):
             raise ValueError(f"Baseline mismatch for {name}. Use the original 36-month run")
         results[name] = summarise(rows, limits) | evaluation.evaluate(name, history, limits)
+        if value:
+            results[name].update(valuation.score(deal, limits, rows, tail))
     return results
+
+
+def sweep(folder, d, limits, original, output):
+    plans = json.loads((folder/"decisions.json").read_text(encoding="utf-8"))
+    rows = []
+    for name, prior in original.items():
+        def replay(view):
+            p = plans[name][(view["month"]-1)//3]
+            return {k: p[k] for k in evaluation.decision_keys("classic")}
+
+        for q in range(1, (d.months+2)//3+1):
+            tail = []
+            try:
+                ledger, _ = simulate(d, limits, replay, buy_quarter=q, tail=tail)
+            except ValueError as exc:
+                if str(exc) != "Upgrade unavailable":
+                    raise
+                continue
+            result = valuation.score(d, limits, ledger, tail)
+            rows.append(dict(strategy=name, quarter=q, **result,
+                             delta=result["value_score"]-prior["value_score"]))
+        print(f"{name} value USD {prior['value_score']:,.0f}")
+    if output:
+        output.mkdir(parents=True, exist_ok=False)
+        write(output/"baseline.csv", list(original.values()))
+        write(output/"upgrade.csv", rows)
 
 
 def locate(folder):
@@ -49,6 +81,9 @@ def locate(folder):
 def compare(original, results, output):
     metrics = ("contribution", "acquisition", "mrr", "waiting", "spend_with_quarter_queue",
                "final_quarter_spend", "contribution_per_acquisition_dollar")
+    value = "value_score" in original["hybrid"]
+    if value:
+        metrics += ("retained_value", "pipeline_value", "terminal_value", "value_score", "onboarding_investment")
     with (output/"evaluation.csv").open(encoding="utf-8", newline="") as f:
         scores = {r["strategy"]: r for r in csv.DictReader(f)}
     current = {r["strategy"]: r | scores[r["strategy"]] for r in results}
@@ -56,7 +91,7 @@ def compare(original, results, output):
     for name, values in current.items():
         references = []
         if name in original:
-            references.append(("v0.8", name, original[name]))
+            references.append(("v0.9" if value else "v0.8", name, original[name]))
         if name not in ("direct", "accountant", "hybrid"):
             references.append(("current", "hybrid", current["hybrid"]))
         if name == "haiku55" and "haiku" in current:
@@ -68,6 +103,8 @@ def compare(original, results, output):
                     row[key+"_delta"] = float(values[key])-float(prior[key])
             rows.append(row)
             print(f"{name} vs {version} {ref}: USD {row['contribution_delta']:+,.0f} contribution")
+            if value:
+                print(f"  Value delta USD {row['value_score_delta']:+,.0f}")
     write(output/"comparison.csv", rows)
 
 
@@ -113,8 +150,13 @@ def execute(args, session=None):
         return
     d = Deal(**json.loads((ROOT/"scenarios/distribution.json").read_text()))
     limits = Limits(**json.loads((ROOT/"scenarios/growth.json").read_text()))
+    if args.information == "value" and args.action in ("baseline", "run") and not args.baseline:
+        raise ValueError("Supply --baseline with the completed v0.9 lab directory")
     if args.action == "baseline":
-        original = baseline(locate(args.baseline), d, limits)
+        original = baseline(locate(args.baseline), d, limits, args.information == "value")
+        if args.information == "value":
+            sweep(args.baseline, d, limits, original, args.output)
+            return
         for k, r in original.items():
             print(f"{k}: contribution ${r['contribution']:,.0f}, spend with quarter queue ${r['spend_with_quarter_queue']:,.0f}")
         return
@@ -132,7 +174,7 @@ def execute(args, session=None):
     if args.action != "check" and args.max_calls < count:
         raise ValueError(f"Set --max-calls {count} to allow up to {count} requests")
     if args.action == "run":
-        original = baseline(locate(args.baseline), d, limits)
+        original = baseline(locate(args.baseline), d, limits, args.information == "value")
     check(session, args.account, models)
     if args.global_luna:
         info = session.client("bedrock").get_inference_profile(inferenceProfileIdentifier=LUNA)
@@ -183,7 +225,7 @@ def main():
     p.add_argument("--profile")
     p.add_argument("--models", nargs="+", choices=EU, default=list(MODELS))
     p.add_argument("--global-luna", action="store_true", help="Allow global routing for an extra Luna entrant")
-    p.add_argument("--information", choices=evaluation.MODES, default="forecast")
+    p.add_argument("--information", choices=(*evaluation.MODES, "value"), default="forecast")
     p.add_argument("--baseline", type=Path)
     p.add_argument("--resume", type=Path, help="Read saved lab decisions and usage into a new run")
     p.add_argument("--output", type=Path)
