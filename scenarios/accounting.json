@@ -1,0 +1,445 @@
+{
+  "name": "Accounting software — controlled, synthetic comparison",
+  "notes": "All numbers and ratings are invented for experiments. Names identify example vendors only. No measured vendor rankings, current prices or financial disclosures. See docs/accounting.md.",
+  "capability_names": [
+    "automation",
+    "multicurrency",
+    "bank_feeds",
+    "collaboration",
+    "tax",
+    "invoicing",
+    "reporting"
+  ],
+  "segments": [
+    {
+      "id": "freelancers",
+      "outside": 9000,
+      "monthly_growth": 0.005,
+      "search_rate": 0.04,
+      "review_rate": 0.08,
+      "involuntary_churn": 0.004,
+      "price_reference": 40,
+      "price_sensitivity": 1.8,
+      "quality_sensitivity": 4,
+      "switching_bonus": 2.5,
+      "outside_weight": 2,
+      "preferences": {
+        "automation": 0.1,
+        "multicurrency": 0.05,
+        "bank_feeds": 0.1,
+        "collaboration": 0.05,
+        "tax": 0.1,
+        "invoicing": 0.5,
+        "reporting": 0.1
+      }
+    },
+    {
+      "id": "international_smes",
+      "outside": 9000,
+      "monthly_growth": 0.005,
+      "search_rate": 0.04,
+      "review_rate": 0.08,
+      "involuntary_churn": 0.004,
+      "price_reference": 40,
+      "price_sensitivity": 1.1,
+      "quality_sensitivity": 4,
+      "switching_bonus": 2.5,
+      "outside_weight": 2,
+      "preferences": {
+        "automation": 0.15,
+        "multicurrency": 0.4,
+        "bank_feeds": 0.15,
+        "collaboration": 0.05,
+        "tax": 0.05,
+        "invoicing": 0.1,
+        "reporting": 0.1
+      }
+    },
+    {
+      "id": "accounting_firms",
+      "outside": 9000,
+      "monthly_growth": 0.005,
+      "search_rate": 0.04,
+      "review_rate": 0.08,
+      "involuntary_churn": 0.004,
+      "price_reference": 40,
+      "price_sensitivity": 0.7,
+      "quality_sensitivity": 4,
+      "switching_bonus": 2.5,
+      "outside_weight": 2,
+      "preferences": {
+        "automation": 0.15,
+        "multicurrency": 0.05,
+        "bank_feeds": 0.1,
+        "collaboration": 0.4,
+        "tax": 0.15,
+        "invoicing": 0.05,
+        "reporting": 0.1
+      }
+    },
+    {
+      "id": "domestic_smes",
+      "outside": 9000,
+      "monthly_growth": 0.005,
+      "search_rate": 0.04,
+      "review_rate": 0.08,
+      "involuntary_churn": 0.004,
+      "price_reference": 40,
+      "price_sensitivity": 1.2,
+      "quality_sensitivity": 4,
+      "switching_bonus": 2.5,
+      "outside_weight": 2,
+      "preferences": {
+        "automation": 0.1,
+        "multicurrency": 0.0,
+        "bank_feeds": 0.2,
+        "collaboration": 0.1,
+        "tax": 0.35,
+        "invoicing": 0.05,
+        "reporting": 0.2
+      }
+    },
+    {
+      "id": "startups",
+      "outside": 9000,
+      "monthly_growth": 0.005,
+      "search_rate": 0.04,
+      "review_rate": 0.08,
+      "involuntary_churn": 0.004,
+      "price_reference": 40,
+      "price_sensitivity": 1,
+      "quality_sensitivity": 4,
+      "switching_bonus": 2.5,
+      "outside_weight": 2,
+      "preferences": {
+        "automation": 0.4,
+        "multicurrency": 0.05,
+        "bank_feeds": 0.1,
+        "collaboration": 0.05,
+        "tax": 0.05,
+        "invoicing": 0.05,
+        "reporting": 0.3
+      }
+    }
+  ],
+  "companies": [
+    {
+      "id": "fiskl",
+      "name": "Fiskl",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.8,
+        "multicurrency": 0.9,
+        "bank_feeds": 0.7,
+        "collaboration": 0.7,
+        "tax": 0.6,
+        "invoicing": 0.8,
+        "reporting": 0.7
+      }
+    },
+    {
+      "id": "quickbooks",
+      "name": "QuickBooks Online",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.7,
+        "multicurrency": 0.7,
+        "bank_feeds": 0.8,
+        "collaboration": 0.9,
+        "tax": 0.8,
+        "invoicing": 0.7,
+        "reporting": 0.8
+      }
+    },
+    {
+      "id": "xero",
+      "name": "Xero",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.7,
+        "multicurrency": 0.8,
+        "bank_feeds": 0.8,
+        "collaboration": 0.9,
+        "tax": 0.7,
+        "invoicing": 0.7,
+        "reporting": 0.8
+      }
+    },
+    {
+      "id": "sage",
+      "name": "Sage Accounting",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.7,
+        "multicurrency": 0.6,
+        "bank_feeds": 0.7,
+        "collaboration": 0.8,
+        "tax": 0.9,
+        "invoicing": 0.7,
+        "reporting": 0.8
+      }
+    },
+    {
+      "id": "zoho_books",
+      "name": "Zoho Books",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.7,
+        "multicurrency": 0.8,
+        "bank_feeds": 0.7,
+        "collaboration": 0.7,
+        "tax": 0.7,
+        "invoicing": 0.8,
+        "reporting": 0.8
+      }
+    },
+    {
+      "id": "freshbooks",
+      "name": "FreshBooks",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.6,
+        "multicurrency": 0.7,
+        "bank_feeds": 0.7,
+        "collaboration": 0.7,
+        "tax": 0.6,
+        "invoicing": 0.9,
+        "reporting": 0.7
+      }
+    },
+    {
+      "id": "freeagent",
+      "name": "FreeAgent",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.6,
+        "multicurrency": 0.6,
+        "bank_feeds": 0.9,
+        "collaboration": 0.8,
+        "tax": 0.9,
+        "invoicing": 0.7,
+        "reporting": 0.7
+      }
+    },
+    {
+      "id": "puzzle",
+      "name": "Puzzle",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.9,
+        "multicurrency": 0.6,
+        "bank_feeds": 0.8,
+        "collaboration": 0.7,
+        "tax": 0.6,
+        "invoicing": 0.6,
+        "reporting": 0.8
+      }
+    },
+    {
+      "id": "digits",
+      "name": "Digits",
+      "cash": 400000,
+      "price": 40,
+      "customers": {
+        "freelancers": 400,
+        "international_smes": 400,
+        "accounting_firms": 400,
+        "domestic_smes": 400,
+        "startups": 400
+      },
+      "awareness": {
+        "freelancers": 0.1,
+        "international_smes": 0.1,
+        "accounting_firms": 0.1,
+        "domestic_smes": 0.1,
+        "startups": 0.1
+      },
+      "fixed_cost": 44000,
+      "unit_cost": 3,
+      "marketing": 8000,
+      "rd": 12000,
+      "marketing_scale": 10000,
+      "rd_scale": 12000,
+      "capabilities": {
+        "automation": 0.9,
+        "multicurrency": 0.6,
+        "bank_feeds": 0.8,
+        "collaboration": 0.8,
+        "tax": 0.6,
+        "invoicing": 0.6,
+        "reporting": 0.8
+      }
+    }
+  ],
+  "rd_delay": 3,
+  "rd_efficiency": 0.018,
+  "market_shock": 0.15
+}

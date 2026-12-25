@@ -17,10 +17,23 @@ python -m unittest discover -s tests -v
 
 The second run changes two firms at once. To measure the effect of one decision, change only one policy and keep the seed fixed. Each run writes reports into its output directory, replacing reports of the same name. Use separate directories for comparisons.
 
+## Accounting example
+
+Explore how different priorities affect five buyer groups across nine named vendors.
+Every financial input, capability score and preference is synthetic. See
+[scenario assumptions and a worked experiment](docs/accounting.md).
+
+```sh
+python -m strategysim scenarios/accounting.json --output runs/balanced
+python -m strategysim scenarios/accounting.json --output runs/collaboration \
+  --policy fiskl=focus:collaboration
+```
+
 ## Strategies
 
 | Policy | Monthly decision |
 | --- | --- |
+| focus:CAPABILITY | Direct all R&D to a named capability in a product scenario. |
 | baseline | Keep price and planned budgets within available cash. |
 | price-cut | Charge 80% of the original price from month one, including renewals. |
 | rd-shift | Move half the marketing budget to development. |
@@ -33,13 +46,14 @@ Set a top-level JSON field such as `"policies": {"challenger": "rd-shift"}` or p
 - company_months.csv records opening state and subsequent monthly customer counts, costs, receipts, recurring revenue and cash. An insolvent vendor has a final exit row with the funding gap and no later operating rows.
 - market_months.csv reconciles subscribers, unserved accounts and entrants by segment.
 - customer_flows.csv records origin, destination and reason, including customers who stay.
+- capability_months.csv and segment_months.csv track capability investment, product fit, subscribers and MRR in product scenarios.
 - manifest.json records the scenario digest, seed, selected policies, duration and version.
 
 See [economic assumptions and limits](docs/economic-design.md). Accounts represent expected cohort sizes, so fractions are intentional. This version uses one blended price per company and rule-based decision policies. The seed controls market growth shocks.
 
 ## Local research
 
-Keep confidential inputs under private/ and outputs under runs/. Both are ignored by Git. Review staged changes before sharing. Only the fictional demo is included in this repository.
+Keep confidential inputs under private/ and outputs under runs/. Both are ignored by Git. Review staged changes before sharing. Both bundled scenarios use synthetic data.
 
 ## Contributing
 
