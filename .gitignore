@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+private/
+runs/
+dist/
+*.egg-info/
+build/
+*.zip
+*.bundle
+*.csv
+.env.*
+scenarios/*
+!scenarios/demo.json

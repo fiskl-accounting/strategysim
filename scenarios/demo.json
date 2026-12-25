@@ -1,0 +1,189 @@
+{
+  "name": "Fictional SaaS market",
+  "notes": "Fully illustrative fictional firms; no actual company data.",
+  "companies": [
+    {
+      "id": "challenger",
+      "name": "Harbour Ledger",
+      "cash": 250000,
+      "price": 40,
+      "quality": 0.6,
+      "customers": {
+        "micro": 750.0,
+        "sme": 375.0,
+        "accounting": 125.0
+      },
+      "awareness": {
+        "micro": 0.005291005291005291,
+        "sme": 0.005291005291005291,
+        "accounting": 0.005291005291005291
+      },
+      "fixed_cost": 44166.66666668999,
+      "unit_cost": 2.0,
+      "marketing": 10000.000000004999,
+      "rd": 10000.000000004999,
+      "marketing_scale": 10000,
+      "rd_scale": 10000
+    },
+    {
+      "id": "leader",
+      "name": "Summit Books",
+      "cash": 15000000,
+      "price": 50,
+      "quality": 0.6,
+      "customers": {
+        "micro": 90000.0,
+        "sme": 45000.0,
+        "accounting": 15000.0
+      },
+      "awareness": {
+        "micro": 0.6349206349206349,
+        "sme": 0.6349206349206349,
+        "accounting": 0.6349206349206349
+      },
+      "fixed_cost": 3825000.0,
+      "unit_cost": 2.5,
+      "marketing": 900000.0,
+      "rd": 900000.0,
+      "marketing_scale": 750000.0,
+      "rd_scale": 1125000.0
+    },
+    {
+      "id": "established",
+      "name": "Cedar Accounts",
+      "cash": 8000000,
+      "price": 45,
+      "quality": 0.6,
+      "customers": {
+        "micro": 30000.0,
+        "sme": 15000.0,
+        "accounting": 5000.0
+      },
+      "awareness": {
+        "micro": 0.21164021164021163,
+        "sme": 0.21164021164021163,
+        "accounting": 0.21164021164021163
+      },
+      "fixed_cost": 1217500.0,
+      "unit_cost": 2.25,
+      "marketing": 285000.0,
+      "rd": 285000.0,
+      "marketing_scale": 225000.0,
+      "rd_scale": 337500.0
+    },
+    {
+      "id": "incumbent",
+      "name": "Maple Finance",
+      "cash": 4000000,
+      "price": 45,
+      "quality": 0.6,
+      "customers": {
+        "micro": 12000.0,
+        "sme": 6000.0,
+        "accounting": 2000.0
+      },
+      "awareness": {
+        "micro": 0.08465608465608465,
+        "sme": 0.08465608465608465,
+        "accounting": 0.08465608465608465
+      },
+      "fixed_cost": 515000.0,
+      "unit_cost": 2.25,
+      "marketing": 120000.0,
+      "rd": 120000.0,
+      "marketing_scale": 90000.0,
+      "rd_scale": 135000.0
+    },
+    {
+      "id": "innovator",
+      "name": "Lumen Ledger",
+      "cash": 2000000,
+      "price": 65,
+      "quality": 0.6,
+      "customers": {
+        "micro": 3000.0,
+        "sme": 1500.0,
+        "accounting": 500.0
+      },
+      "awareness": {
+        "micro": 0.021164021164021163,
+        "sme": 0.021164021164021163,
+        "accounting": 0.021164021164021163
+      },
+      "fixed_cost": 263750.0,
+      "unit_cost": 3.25,
+      "marketing": 60000.0,
+      "rd": 60000.0,
+      "marketing_scale": 32500.0,
+      "rd_scale": 48750.0
+    },
+    {
+      "id": "budget",
+      "name": "Spruce Books",
+      "cash": 1000000,
+      "price": 25,
+      "quality": 0.6,
+      "customers": {
+        "micro": 6000.0,
+        "sme": 3000.0,
+        "accounting": 1000.0
+      },
+      "awareness": {
+        "micro": 0.042328042328042326,
+        "sme": 0.042328042328042326,
+        "accounting": 0.042328042328042326
+      },
+      "fixed_cost": 155500.0,
+      "unit_cost": 1.25,
+      "marketing": 36000.0,
+      "rd": 36000.0,
+      "marketing_scale": 25000.0,
+      "rd_scale": 37500.0
+    }
+  ],
+  "segments": [
+    {
+      "id": "micro",
+      "outside": 56700.0,
+      "monthly_growth": 0.005,
+      "search_rate": 0.035,
+      "review_rate": 0.04,
+      "involuntary_churn": 0.004,
+      "price_reference": 30,
+      "price_sensitivity": 1.5,
+      "quality_sensitivity": 1.2,
+      "switching_bonus": 3.5,
+      "outside_weight": 0.7
+    },
+    {
+      "id": "sme",
+      "outside": 28350.0,
+      "monthly_growth": 0.005,
+      "search_rate": 0.035,
+      "review_rate": 0.04,
+      "involuntary_churn": 0.004,
+      "price_reference": 50,
+      "price_sensitivity": 1.0,
+      "quality_sensitivity": 2,
+      "switching_bonus": 3.5,
+      "outside_weight": 0.7
+    },
+    {
+      "id": "accounting",
+      "outside": 9450.0,
+      "monthly_growth": 0.005,
+      "search_rate": 0.035,
+      "review_rate": 0.04,
+      "involuntary_churn": 0.004,
+      "price_reference": 70,
+      "price_sensitivity": 0.6,
+      "quality_sensitivity": 3,
+      "switching_bonus": 3.5,
+      "outside_weight": 0.7
+    }
+  ],
+  "rd_delay": 3,
+  "rd_efficiency": 0.025,
+  "marketing_elasticity": 0.7,
+  "market_shock": 0.15
+}
