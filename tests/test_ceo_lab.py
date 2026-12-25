@@ -28,6 +28,30 @@ class LabTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             growth.validate(decision(), "classic")
 
+    def test_live_extra_metadata_and_strict_replay(self):
+        reply = decision() | {"confidence": 0.9}
+        with patch("sys.stderr") as err:
+            policy = growth.model_policy(lambda _: json.dumps(reply), "forecast", "haiku55")
+            self.assertEqual(policy({"month": 1}), decision())
+            self.assertIn("confidence", str(err.write.call_args_list))
+        with self.assertRaisesRegex(ValueError, "unexpected.*confidence"):
+            growth.validate(reply, "forecast")
+        reply["direct_share"] = 2
+        with self.assertRaisesRegex(ValueError, "haiku55 Q2.*direct_share"):
+            policy({"month": 4})
+
+    def test_missing_key_no_retry(self):
+        reply = decision()
+        reply["reason"] = reply.pop("rationale")
+        with patch("strategysim.growth.completion") as factory:
+            complete = factory.return_value
+            complete.return_value = json.dumps(reply)
+            policy = growth.model_policy(complete, "forecast", "haiku55")
+            with self.assertRaisesRegex(ValueError, "haiku55 Q1.*Missing.*rationale.*unexpected.*reason"):
+                policy({"month": 1})
+            complete.assert_called_once()
+            self.assertIn(", ".join(ev.decision_keys("forecast")), complete.call_args.args[0])
+
     def test_information_levels(self):
         for mode in ev.MODES:
             views = []

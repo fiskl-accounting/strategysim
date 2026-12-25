@@ -72,3 +72,12 @@ Only prior information reaches the next prompt. Fixed policies ignore boards.
 Replay a saved lab run offline with the growth CLI as in the pilot guide.
 Use its own deal.json, limits.json and decisions.json. Replay reconstructs
 the scorecard without invoking models. It cannot regenerate a fresh decision.
+
+### Troubleshooting decisions
+
+A response count confirms Bedrock replied. Validation follows that count.
+In live forecast mode the runner reports and ignores surplus top-level
+fields when all required values are valid. Replay stays strict. Missing or
+renamed fields stop the run with the entrant, quarter and field names.
+No guesses or automatic retries are made. Reproduce with a one-call smoke
+test for just the affected model. The runner does not save rejected replies.

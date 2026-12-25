@@ -4,6 +4,7 @@ from collections import defaultdict
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 import json
+import sys
 from pathlib import Path
 
 from . import __version__
@@ -39,7 +40,7 @@ def fixed(share):
     return lambda view: dict(direct_share=share, spend_fraction=1, rationale="Fixed allocation")
 
 
-def model_policy(complete, mode="classic"):
+def model_policy(complete, mode="classic", name="model"):
     def decide(view):
         prompt = (
             "Maximise ending cash over the stated horizon. Return only JSON with direct_share "
@@ -56,16 +57,34 @@ def model_policy(complete, mode="classic"):
         lines = reply.splitlines()
         if len(lines) >= 3 and lines[0].lower() in ("```", "```json") and lines[-1] == "```":
             reply = "\n".join(lines[1:-1])
-        return json.loads(reply)
+        context = f"{name} Q{(view['month']-1)//3+1}"
+        try:
+            plan = json.loads(reply)
+            # Project live forecasts onto the contract only if every field is present.
+            if mode == "forecast" and isinstance(plan, dict):
+                keys = ev.decision_keys(mode)
+                if set(keys) < set(plan):
+                    extras = json.dumps(sorted(set(plan)-set(keys)))
+                    plan = {k: plan[k] for k in keys}
+                    validate(plan, mode)
+                    print(f"{context} ignored extra fields {extras}", file=sys.stderr)
+                    return plan
+            validate(plan, mode)
+        except ValueError as exc:
+            raise ValueError(f"{context} — {exc}") from exc
+        return plan
     return decide
 
 
 def validate(plan, mode="classic"):
     if not isinstance(plan, dict):
         raise ValueError("Expected a quarterly decision object")
-    required = {"direct_share", "spend_fraction", "rationale"} | ev.validate_extra(plan, mode)
+    required = set(ev.decision_keys(mode))
     if set(plan) != required:
-        raise ValueError("Invalid quarterly acquisition decision")
+        missing = json.dumps(sorted(required-set(plan)))
+        unexpected = json.dumps(sorted(set(plan)-required))
+        raise ValueError(f"Invalid quarterly acquisition decision. Missing {missing}, unexpected {unexpected}")
+    ev.validate_extra(plan, mode)
     for k in ("direct_share", "spend_fraction"):
         finite(plan[k], k, maximum=1)
     reason = plan["rationale"]
@@ -208,7 +227,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
     for name, spec in specs.items():
         if name in policies or not name.isidentifier() or ":" not in spec:
             raise ValueError("Use a unique identifier and provider:model")
-        policies[name] = model_policy((connect or completion)(*spec.split(":", 1)), mode)
+        policies[name] = model_policy((connect or completion)(*spec.split(":", 1)), mode, name)
     if replay is not None:
         if not isinstance(replay, dict) or not replay:
             raise ValueError("Expected saved strategies")

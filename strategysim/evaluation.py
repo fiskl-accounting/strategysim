@@ -8,6 +8,15 @@ MODES = ("classic", "board", "memory", "forecast")
 METRICS = ("spend", "activated", "closing_mrr", "closing_cash", "waiting")
 
 
+def decision_keys(mode):
+    keys = ["direct_share", "spend_fraction", "rationale"]
+    if mode in ("memory", "forecast"):
+        keys.append("memory")
+    if mode == "forecast":
+        keys.extend(("priority", "forecast"))
+    return keys
+
+
 def instructions(mode):
     extra = ""
     if mode in ("memory", "forecast"):
@@ -20,18 +29,17 @@ def instructions(mode):
                   "USD this quarter), activated (gross new paying businesses this quarter), "
                   "closing_mrr, closing_cash (both USD), waiting (ready backlog at quarter end). "
                   "Forecast independently before execution. Review signed errors (actual minus forecast).")
-    return extra
+    return (extra + " Return one flat JSON object with exactly these top-level keys: "
+            + ", ".join(decision_keys(mode)) + ". Do not wrap the decision. "
+            "Use the exact names and include every key. Only forecast may be nested.")
 
 
 def validate_extra(plan, mode):
-    fields = set()
     if mode in ("memory", "forecast"):
-        fields.add("memory")
         note = plan.get("memory")
         if not isinstance(note, str) or not note.strip() or len(note) > 600:
             raise ValueError("Expected a memory note of 1-600 characters")
     if mode == "forecast":
-        fields.update(("priority", "forecast"))
         if plan.get("priority") not in ("direct", "firms", "equal", "pause"):
             raise ValueError("Missing or unknown priority")
         forecast = plan.get("forecast")
@@ -39,7 +47,6 @@ def validate_extra(plan, mode):
             raise ValueError("Forecast requires " + ", ".join(METRICS))
         for key, value in forecast.items():
             finite(value, key, minimum=-float("inf") if key == "closing_cash" else 0)
-    return fields
 
 
 def actuals(rows):
