@@ -228,3 +228,41 @@ class LabTests(unittest.TestCase):
             self.assertEqual(usage[25]["stop_reason"], "max_tokens")
             self.assertEqual(usage[-1]["max_tokens"], "16384")
             self.assertIn("haiku55,current haiku,", (two/"comparison.csv").read_text())
+
+    def test_q12_retry_cap(self):
+        valid = decision() | {"invest": False}
+        cached = {"nova": [valid]*11}
+        replies = []
+
+        def connect(provider, model):
+            def complete(prompt):
+                replies.append(prompt)
+                if len(replies) == 1:
+                    return '{"direct_share": 0.5 "spend_fraction": 1}'
+                return json.dumps(valid)
+            return complete
+
+        specs = {k:"bedrock:"+v for k,v in lab.EU.items()}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            g = growth.run
+            g(self.d, self.l, root/"success", specs, 26, mode="value", saved=cached,
+              connect=connect, retry_invalid=True)
+            self.assertEqual(len(replies), 26)
+            self.assertEqual(replies[0].splitlines()[-1], replies[1].splitlines()[-1])
+            self.assertIn("last response was invalid", replies[1])
+            replies.clear()
+            with self.assertRaisesRegex(ValueError, "nova Q12"):
+                g(self.d, self.l, root/"failure", specs, 25, mode="value", saved=cached,
+                  connect=connect, retry_invalid=True)
+            self.assertEqual(len(replies), 1)
+            self.assertEqual(len(json.loads((root/"failure"/"decisions.json").read_text())["nova"]), 11)
+
+    def test_latest_matching_checkpoint(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for i, mode in enumerate(("value", "value", "forecast")):
+                folder = root/f"lab-run-{i}"
+                folder.mkdir()
+                (folder/"checkpoint.json").write_text(json.dumps({"information": mode}))
+            self.assertEqual(lab.latest_checkpoint({"information":"value"}, root), root/"lab-run-1")

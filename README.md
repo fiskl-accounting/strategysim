@@ -40,6 +40,10 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Business value (v0.10)
+
+[Compare retained customers, pipeline and onboarding investment](docs/business-value.md) using the v0.9 lab ledger or a fresh Bedrock run.
+
 ## Quarterly CEO evaluation (v0.9)
 
 [Replay the pilot and compare Bedrock CEOs](docs/ceo-lab.md) with quarterly board packs, private memory, forecasts and decision scorecards.

@@ -79,7 +79,7 @@ A response count confirms Bedrock replied. Validation follows that count.
 In live forecast mode the runner reports and ignores surplus top-level
 fields when all required values are valid. Replay stays strict. Missing or
 renamed fields stop the run with the entrant, quarter and field names.
-No guesses or automatic retries are made. Reproduce with a one-call smoke
+By default no retries are made. See the business value guide for --retry-invalid. Reproduce with a one-call smoke
 test for just the affected model. The runner does not save rejected replies.
 
 ### Resume an interrupted tournament
@@ -118,7 +118,7 @@ Use --haiku55-max-tokens 16384 with --resume to raise the per-request
 ceiling for new Haiku 5.5 decisions only. This leaves adaptive thinking
 enabled. Thinking and final output share the limit. The flag accepts
 1024–32768 tokens and does not increase the number of allowed requests.
-Larger ceilings can increase actual spend and latency. No retry is automatic.
+Larger ceilings can increase actual spend and latency. Token truncation is never retried automatically.
 
 For example, after both earlier entrants finished and Haiku 5.5 completed Q1:
 
