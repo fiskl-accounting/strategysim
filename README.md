@@ -1,4 +1,17 @@
 # StrategySim
+## StrategySim Studio · v0.15
+
+Ask your coding agent to read [AGENTS.md](AGENTS.md) and try this question
+
+> Should we book help migrating accounting clients, hire a permanent team or leave
+> onboarding to firms? Test 200 markets, then halve the share firms can delegate.
+> Reuse my profile and compare both interactive reports.
+
+Studio supports reusable JSON profiles, 2–12 custom strategies, seed-matched
+comparisons and offline HTML reports with print-to-PDF. History lives in your
+run folders. Keep the reports private because they include the inputs.
+[See the Studio workflow](AGENTS.md#flexible-research-with-studio-v015).
+
 
 **Run a business experiment from a conversation.** Give a coding agent with Python
 and repository access this URL and a question, for example
@@ -30,7 +43,7 @@ If an agent has only a GitHub file connector, retrieve these files at the same r
 into an empty directory, preserving paths. The list is sufficient for offline research.
 
 - AGENTS.md, docs/resilience.md
-- examples/{research,holdout}.py
+- examples/{research,holdout,studio,studio_html}.py
 - scenarios/{distribution,growth}.json
 - strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation}.py
 
