@@ -40,6 +40,10 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Market uncertainty (v0.12)
+
+[Run matched seasonal markets and evaluate assisted migrations](docs/resilience.md) with Sonnet 4.6, Haiku 5.5 and Luna.
+
 ## Research Lab (v0.11)
 
 [Run repeated Bedrock tournaments](docs/research-lab.md) with Nova 2 Lite, Haiku 5.5 and GPT-5.6 Luna against six fixed controls.

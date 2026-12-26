@@ -108,6 +108,17 @@ def model_policy(complete, mode="classic", name="model", on_adjustment=None):
                 "Check it against verified_quarters and forecast errors. Explain changes in rationale. "
                 "Acquisition is allowed throughout the decision months. Only the subsequent terminal period "
                 "has no new spending. Make your priority, rationale and forecast match the action.")
+        if "market" in view.get("board", {}):
+            prompt = prompt.replace("priority, forecast, invest.", "priority, forecast, invest, team.")
+            prompt += ("Include team (string: none, seasonal for blackout months only, booked for blackout months opening with at least assisted_slots queued, or dedicated for all months of this quarter) "
+                       "at monthly_fee/month, even if idle. No team during terminal runoff. "
+                       "Month 1 is January. During blackout months firms can onboard zero clients. "
+                       "Otherwise firms can process firm_slots per month. Staff add assisted_slots "
+                       "times delegation pre-approved clients per month even during blackouts. "
+                       "All still share the platform slots with direct clients. The permanent upgrade "
+                       "adds platform slots and costs upgrade_monthly per month once active. "
+                       "CAC, uptake net of failures and firm delay apply to purchases this quarter only "
+                       "and vary next quarter. Forecast spend excludes staff and upgrades.\n")
         if retry:
             prompt += ("The last response was invalid. Generate one complete JSON object. "
                        "Use commas between fields, plain decimal numbers without thousands separators, "
@@ -121,12 +132,12 @@ def model_policy(complete, mode="classic", name="model", on_adjustment=None):
             if mode in ("forecast", "memory", "value") and isinstance(plan, dict):
                 changes = prepare_notes(plan, view)
             if mode in ("forecast", "value") and isinstance(plan, dict):
-                keys = ev.decision_keys(mode)
+                keys = ev.decision_keys(mode) + (["team"] if "market" in view.get("board", {}) else [])
                 if set(keys) < set(plan):
                     extras = json.dumps(sorted(set(plan)-set(keys)))
                     plan = {k: plan[k] for k in keys}
                     changes.append(f"ignored extra fields {extras}")
-            validate(plan, mode)
+            validate(plan, mode, "market" in view.get("board", {}))
             if plan.get("invest") and not view["board"]["can_invest"]:
                 raise ValueError("Upgrade unavailable")
             if changes:
@@ -139,10 +150,14 @@ def model_policy(complete, mode="classic", name="model", on_adjustment=None):
     return decide
 
 
-def validate(plan, mode="classic"):
+def validate(plan, mode="classic", seasonal=False):
     if not isinstance(plan, dict):
         raise ValueError("Expected a quarterly decision object")
     required = set(ev.decision_keys(mode))
+    if seasonal and mode == "value":
+        required.add("team")
+        if plan.get("team") not in ("none", "seasonal", "booked", "dedicated"):
+            raise ValueError("team must be none, seasonal, booked or dedicated")
     if set(plan) != required:
         missing = json.dumps(sorted(required-set(plan)))
         unexpected = json.dumps(sorted(set(plan)-required))
@@ -155,7 +170,8 @@ def validate(plan, mode="classic"):
         raise ValueError("Invalid rationale")
 
 
-def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_quarter=None, strategic=False):
+def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_quarter=None, strategic=False,
+             market=None, staffing=None):
     if mode not in (*ev.MODES, "value"):
         raise ValueError("Unknown information mode")
     collect = history is not None or mode != "classic"
@@ -174,8 +190,16 @@ def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_
         del terms[k]
     bought = None
     original = limits
+    client_due = defaultdict(float)
+    current = d
     for m in range(1, d.months+1+(val.MONTHS if tail is not None else 0)):
         limits = val.capacity(original, m, bought)
+        if market and m <= d.months and m % 3 == 1:
+            current, limits, conditions = market.quarter(m, d, limits)
+            quarter_delay = limits.partner_delay
+            terms.update(uptake=current.uptake, direct_cac=current.direct_cac, firm_cac=current.firm_cac)
+        if market and m <= d.months:
+            limits = replace(limits, partner_delay=quarter_delay)
         cost = 0
         if m > d.months:
             plan = fixed(0)(None) | {"spend_fraction": 0}
@@ -186,6 +210,8 @@ def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_
                 pack = ev.board(view, history, mode)
                 if mode == "value":
                     pack.update(val.brief(rows, available, bought))
+                    if market:
+                        pack["market"] = market.public(m) | conditions
                     if strategic:
                         pack["strategy_note"] = history[-1]["decision"]["memory"] if history else None
                     if rows:
@@ -194,7 +220,7 @@ def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_
                 if mode != "classic":
                     view["board"] = deepcopy(pack)
             plan = policy(view)
-            validate(plan, mode)
+            validate(plan, mode, market is not None)
             if plan.get("invest") or buy_quarter == (m-1)//3+1:
                 if bought is not None or available < val.COST:
                     raise ValueError("Upgrade unavailable")
@@ -205,8 +231,10 @@ def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_
         spend = min(available, limits.monthly_sales_limit) * plan["spend_fraction"]
         direct_cost = spend * plan["direct_share"]
         firm_cost = spend - direct_cost
-        direct_due[m+limits.direct_delay] += direct_cost / d.direct_cac
-        firm_due[m+limits.partner_delay] += firm_cost / d.firm_cac
+        direct_due[m+limits.direct_delay] += direct_cost / current.direct_cac
+        wins = firm_cost/current.firm_cac
+        firm_due[m+limits.partner_delay] += wins
+        client_due[m+limits.partner_delay] += wins*d.clients_per_firm*current.uptake
 
         # Existing practices leave before new wins. Their undelivered clients also leave.
         keep = 1 - d.firm_exit
@@ -217,14 +245,26 @@ def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_
             migrations[due] *= keep
         signed = firm_due.pop(m, 0)
         firms = firms * keep + signed
+        signed_clients = client_due.pop(m, 0)
         for due in range(m, m+d.migration_months):
-            migrations[due] += signed * d.clients_per_firm * d.uptake / d.migration_months
+            migrations[due] += signed_clients / d.migration_months
         won = direct_due.pop(m, 0)
         waiting_d += won
         waiting_p += migrations.pop(m, 0)
-        ready = waiting_d + waiting_p
+        eligible = waiting_p
+        fees = 0
+        if market:
+            choice = staffing or plan.get("team", "none")
+            if choice == "booked":
+                opening_queue = rows[-1]["waiting_managed"] if rows else 0
+                choice = "seasonal" if opening_queue >= market.assisted_slots else "none"
+            team = m <= d.months and market.staffed(m, choice)
+            eligible = min(waiting_p, market.capacity(m, team))
+            fees = (market.monthly_fee if team else 0) + (
+                market.upgrade_monthly if bought and m >= bought+val.DELAY else 0)
+        ready = waiting_d + eligible
         ratio = min(1, limits.onboarding_slots / ready) if ready else 0
-        new_d, new_p = waiting_d*ratio, waiting_p*ratio
+        new_d, new_p = waiting_d*ratio, eligible*ratio
         waiting_d -= new_d
         waiting_p -= new_p
         direct += new_d
@@ -234,7 +274,7 @@ def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_
         mrr = direct*d.monthly_price + partner_mrr
         costs = (direct*d.direct_service + managed*d.partner_service + firms*d.firm_support
                  + new_p*d.migration_cost + partner_mrr*d.commission)
-        operating = mrr - costs
+        operating = mrr - costs - fees
         cash += operating - spend
         recycled = max(0, operating)*limits.reinvest
         available = max(0, min(cash, available-spend+recycled+min(0, operating)))
@@ -247,6 +287,9 @@ def simulate(d, limits, policy, *, mode="classic", history=None, tail=None, buy_
                          operating=operating, recycled=recycled, spendable=available, cash=cash))
         if mode == "value" or buy_quarter is not None:
             rows[-1].update(investment=cost, slots=limits.onboarding_slots)
+        if market:
+            rows[-1].update(team=int(team), fees=fees, firm_capacity=market.capacity(m, team),
+                            eligible_managed=eligible, signed_clients=signed_clients)
         if collect and m <= d.months and (m % 3 == 0 or m == d.months or cash < 0):
             history.append(ev.record(pack, plan, rows[(m-1)//3*3:]))
         if cash < 0:
@@ -311,14 +354,14 @@ def save_decisions(output, log):
 
 
 def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mode="classic",
-        saved=None, initialise=None, on_adjustment=None, retry_invalid=False, strategic=False):
+        saved=None, initialise=None, on_adjustment=None, retry_invalid=False, strategic=False, market=None):
     saved = saved or {}
     quarters = (d.months+2)//3
     for name, plans in saved.items():
         if name not in specs or not isinstance(plans, list) or len(plans) > quarters:
             raise ValueError("Invalid checkpoint")
         for plan in plans:
-            validate(plan, mode)
+            validate(plan, mode, market is not None)
     calls = len(specs)*quarters - sum(map(len, saved.values()))
     if calls > max_calls:
         raise ValueError(f"Up to {calls} model calls required. Set --max-calls explicitly.")
@@ -376,7 +419,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
             level = "value" if "invest" in first else "forecast" if "forecast" in first else "memory" if "memory" in first else "classic"
         packs[name] = []
         tail = [] if mode == "value" or level == "value" else None
-        rows, log[name] = simulate(d, limits, policy, mode=level, history=packs[name], tail=tail, strategic=strategic)
+        rows, log[name] = simulate(d, limits, policy, mode=level, history=packs[name], tail=tail, strategic=strategic, market=market)
         score = ev.evaluate(name, packs[name], limits)
         valuation = val.score(d, limits, rows, tail) if tail is not None else {}
         if len(rows) == d.months:
@@ -389,7 +432,7 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
                 return dict(spend_fraction=fraction, direct_share=plan["direct_share"],
                             rationale="Replay with final quarter paused")
 
-            paused, _ = simulate(d, limits, pause_last, mode="value" if level == "value" else "classic")
+            paused, _ = simulate(d, limits, pause_last, mode="value" if level == "value" else "classic", market=market)
             score.update(pause_contribution_delta=paused[-1]["cash"]-rows[-1]["cash"],
                          pause_mrr_delta=paused[-1]["mrr"]-rows[-1]["mrr"])
         scores.append(score)
@@ -405,8 +448,11 @@ def run(d, limits, output, specs, max_calls=0, replay=None, *, connect=None, mod
     write(output/"evaluation.csv", scores)
     write(output/"summary.csv", results)
     write(output/"months.csv", months)
-    write(output/"sensitivity.csv", list(sensitivity(d, limits)))
-    write(output/"capacity.csv", list(capacity_sweep(d, limits)))
+    if market:
+        (output/"market.json").write_text(json.dumps(asdict(market), indent=2))
+    else:
+        write(output/"sensitivity.csv", list(sensitivity(d, limits)))
+        write(output/"capacity.csv", list(capacity_sweep(d, limits)))
     for name, obj in [("limits", asdict(limits)), ("deal", asdict(d)),
                       ("manifest", dict(version=__version__, models=specs, replay=replay is not None,
                                         information=mode, strategic_memory=strategic, maximum_calls=maximum))]:

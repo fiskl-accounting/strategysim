@@ -63,6 +63,13 @@ def bedrock(model, *, session=None, on_usage=None, max_tokens=None, luna_schema=
         raise ValueError(aws_error(exc, f"Create Bedrock client for {model}")) from exc
 
     options = {}
+    if model == "eu.anthropic.claude-sonnet-4-6":
+        # Sonnet 4.6 supports a separate thinking budget within maxTokens.
+        # Leave space for the JSON decision even on smaller requests.
+        if cap >= 2048:
+            options["additionalModelRequestFields"] = {
+                "thinking": {"type": "enabled", "budget_tokens": min(4096, cap//2)}
+            }
     if luna_schema is not None:
         if not model.endswith("openai.gpt-5.6-luna"):
             raise ValueError("Luna output format requires Luna")
