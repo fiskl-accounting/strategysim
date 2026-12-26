@@ -32,3 +32,29 @@ the CLI, archive, ledger, replay and template behaviour. It cannot test agent
 discovery, remote access or whether a particular mobile app can deliver files.
 
     python -m unittest discover -s tests -p test_agent_workflow.py
+
+## Studio handover test (v0.15)
+
+In a new empty workspace, provide the public revision URL and ask the following.
+
+> My accounting software business starts with $200,000 and charges $45 per month.
+> Should we let firms onboard clients themselves, book help when needed or staff
+> a permanent team at $6,000 a month? Use adaptive acquisition and the same early
+> platform upgrade throughout. Run 200 markets with firms able to delegate half
+> the work, then see what changes at full delegation. Save my business profile for
+> reuse, check the experiment history and give me interactive reports and a comparison.
+
+Review both profile snapshots. Only delegation should change. Verify 600 rows per
+ledger with one result per seed and plan, including insolvencies. Confirm the
+HTML selector compares each alternative with the named baseline. Check that the
+second run changes the estimated benefit of booking, including its cash component.
+After moving both run folders to a new parent, rediscover them with
+`python -m examples.studio history PARENT`. Compare them using
+`python -m examples.studio compare PARENT/half PARENT/full` with the actual folder names.
+Replay from the repository root with the saved files and a new output directory.
+
+    python -m examples.studio run PARENT/half/experiment.json --profile PARENT/half/profile.json --output runs/replay
+
+History is local. Export the folders or ZIPs before a temporary session ends.
+Use the original engine revision for exact reproduction. Cross-profile comparison
+checks version and design, not local source modifications or real-world validity.
