@@ -1,4 +1,17 @@
 # StrategySim
+
+## Guided business calibration · v0.16
+
+Give a coding agent this repository URL and ask it to read [AGENTS.md](AGENTS.md).
+
+> Interview me about whether accounting firms should handle migrations themselves.
+> Use my aggregate monthly CSV, flag uncertain assumptions and test which ones
+> change the decision. Keep a research journal I can reopen next time.
+
+[Import formats, sensitivity analysis and journal commands](docs/calibration.md)
+work offline with the existing Studio engine. Use synthetic examples or private
+aggregates. Never commit business inputs, reports or journals.
+
 ## StrategySim Studio · v0.15
 
 Ask your coding agent to read [AGENTS.md](AGENTS.md) and try this question
@@ -42,8 +55,8 @@ does not model arbitrary business decisions or invoke competing AI CEOs.
 If an agent has only a GitHub file connector, retrieve these files at the same ref
 into an empty directory, preserving paths. The list is sufficient for offline research.
 
-- AGENTS.md, docs/resilience.md
-- examples/{research,holdout,studio,studio_html}.py
+- AGENTS.md, docs/resilience.md, docs/calibration.md
+- examples/{research,holdout,studio,studio_html,calibrate}.py
 - scenarios/{distribution,growth}.json
 - strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation}.py
 
