@@ -215,6 +215,9 @@ def export(root, output):
         paths.extend(folder/f for f in ("ranking.json", "evidence.json", "ranges.json", "sensitivity.csv"))
         for case in [folder/"base", *folder.glob("case-*")]:
             paths.extend(case/f for f in studio.FILES)
+    for folder in (root/"portfolios").glob("*"):
+        if (folder/"summary.json").is_file():
+            paths.extend(folder/f for f in (*studio.FILES, "segments.csv", "evidence.json"))
     if any(not p.resolve().is_relative_to(root.resolve()) or not p.is_file() for p in paths):
         raise ValueError("Incomplete workspace or external file")
     with ZipFile(output, "x", ZIP_DEFLATED) as archive:

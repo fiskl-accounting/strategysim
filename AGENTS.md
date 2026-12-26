@@ -1,5 +1,18 @@
 # Operating StrategySim
 
+## Multi-market strategy and memory (v0.17)
+
+For geography, customer segments, functional budgets or competitive reactions,
+read [docs/portfolio.md](docs/portfolio.md) and use examples.portfolio.
+Start with memory in an existing calibration workspace. Check prior evidence
+and outstanding questions before proposing a new test. Reuse saved profiles.
+For a new workspace run examples.calibrate init once. Review the supplied
+allocation weights, calendar assumptions, decision metric and market count.
+Keep the same seeds for rival-response comparisons using follow. Inspect
+markets.csv and segments.csv, check spend and contribution, and distinguish
+hypothetical market inputs from calibrated profile values. Add a journal note
+and follow-up question. Export the workspace privately before the session ends.
+
 ## Guided onboarding (v0.16)
 
 When asked to calibrate a business, import CSVs, test sensitivity or keep a

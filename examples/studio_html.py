@@ -17,6 +17,17 @@ def render(profile, experiment, summary, rows):
                   f"<td>${r['value_score']:,.0f}</td><td>${r['contribution']:,.0f}</td>"
                   f"<td>${r['mrr']:,.0f}</td><td>{r['waiting']:,.0f}</td><td>{r['insolvent']}</td></tr>")
     inputs = escape(json.dumps(dict(profile=profile, experiment=experiment), indent=2))
+    context = extra = ""
+    caveat = "Current acquisition terms are known each quarter. Booked staffing uses the opening queue as a proxy for authorisation."
+    if summary.get("model") == "portfolio":
+        context = f'<p>Leading mean {summary["metric"]} · {escape(summary["winner"])} · Rival response {experiment["response"]:g}</p>'
+        extra = '<details open><summary>Mean results by country and customer segment</summary><div class="scroll"><table><tr><th>Plan</th><th>Country</th><th>Segment</th><th>Acquisition</th><th>Active</th><th>Waiting</th><th>MRR</th></tr>'
+        for row in summary["breakdown"]:
+            extra += (f'<tr><th>{escape(row["strategy"])}</th><td>{escape(row["region"])}</td>'
+                      f'<td>{escape(row["segment"])}</td><td>${row["acquisition"]:,.0f}</td>'
+                      f'<td>{row["active"]:,.1f}</td><td>{row["waiting"]:,.1f}</td><td>${row["mrr"]:,.0f}</td></tr>')
+        extra += '</table></div></details>'
+        caveat = "Segment economics and rival behaviour are illustrative. Onboarding buys fractional capacity each month."
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(experiment['title'])} · StrategySim</title>
@@ -37,7 +48,7 @@ summary{{font-weight:bold}}footer{{font-size:13px}}pre{{white-space:pre-wrap;ove
 @media print{{body{{background:white;font-size:12px}}main{{padding:0}}button,input{{display:none}}section{{break-inside:avoid}}}}
 </style><main><header>StrategySim &nbsp; / &nbsp; {escape(profile['business'])}
 <button onclick="window.print()">Print / Save PDF</button></header>
-<h1>{escape(experiment['title'])}</h1>
+<h1>{escape(experiment['title'])}</h1>{context}
 <p>{len(rows):,} matched markets · 36 months · USD · Simulation with assumed inputs</p>
 <section><div class="row"><label>Compare <select id="choice">{options}</select> with <b>{baseline}</b></label>
 <select aria-label="Metric" id="metric"><option>Business score</option><option{selected}>Cash contribution</option>
@@ -52,10 +63,9 @@ summary{{font-weight:bold}}footer{{font-size:13px}}pre{{white-space:pre-wrap;ove
 <th>Score</th><th>Contribution</th><th>Final MRR</th><th>Waiting</th><th>Insolvent runs</th>
 </tr></thead><tbody>{table}</tbody></table></div>
 <small>MRR is monthly recurring revenue. Insolvencies retain their early-stop results.</small></section>
-<details><summary>Business profile and experiment settings</summary><pre>{inputs}</pre></details>
+{extra}<details><summary>Business profile and experiment settings</summary><pre>{inputs}</pre></details>
 <footer>StrategySim {summary['version']} · Seeds {rows[0][baseline]['seed']}–{rows[-1][baseline]['seed']}.
-Score adds 12 months of discounted runoff to net cash contribution. Current acquisition terms are known
-each quarter. Booked staffing uses the opening queue as a proxy for authorisation. Results depend on
+Score adds 12 months of discounted runoff to net cash contribution. {caveat} Results depend on
 simulated demand and costs. Confirm these assumptions before committing funds.</footer>
 <noscript>Enable JavaScript to inspect individual markets. The averages are shown above.</noscript>
 </main><script>const data={json.dumps(data, allow_nan=False)};""" + SCRIPT
