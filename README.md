@@ -1,5 +1,41 @@
 # StrategySim
 
+**Run a business experiment from a conversation.** Give a coding agent with Python
+and repository access this URL and a question, for example
+
+> https://github.com/fiskl-accounting/strategysim
+>
+> Should a subscription business switch between direct sales and accounting firms
+> each quarter or always split its acquisition budget equally? Test 100 markets.
+
+### Start here for AI-assisted research (v0.14)
+
+Agents should read [AGENTS.md](AGENTS.md). From a fresh checkout with Python 3.10+,
+no installation, AWS, model keys or hosted application are required.
+
+```sh
+python -m examples.research capabilities
+python -m examples.research template acquisition > experiment.json
+python -m examples.research validate experiment.json
+python -m examples.research run experiment.json --output runs/first
+```
+
+Open **runs/first/report.md** or take **runs/first/research.zip** with you. To replay,
+run the same revision with the saved experiment.json and a new output path.
+The agent interprets your question. Python compares fixed rules using synthetic data.
+Five comparisons cover acquisition channels and seasonal onboarding. This workflow
+does not model arbitrary business decisions or invoke competing AI CEOs.
+
+If an agent has only a GitHub file connector, retrieve these files at the same ref
+into an empty directory, preserving paths. The list is sufficient for offline research.
+
+- AGENTS.md, docs/resilience.md
+- examples/{research,holdout}.py
+- scenarios/{distribution,growth}.json
+- strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation}.py
+
+## Simulation engine
+
 StrategySim lets companies compete for subscriptions in a shared market. Assign a strategy to each company, advance the market month by month and inspect the resulting customer movements and cash flows.
 
 The demo uses six fictional vendors and three customer segments. All assumptions are illustrative. The model has yet to be calibrated against observed business outcomes.
