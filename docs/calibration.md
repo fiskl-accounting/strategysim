@@ -65,7 +65,8 @@ Review before running. The default question compares booked help with unassisted
 migration. Each study saves a base Studio run and one run per distinct alternative
 that differs from the current value. All share seeds and strategies. Under
 studies/pilot open base/report.html, sensitivity.csv and case-N/report.html.
-Each row compares one candidate against the named baseline. Original and tested
+Each row compares one candidate against the named baseline. The baseline_status
+column describes the original evidence. All alternative values are hypothetical. Original and tested
 are mean score advantages in USD, change is tested minus original, cash is the
 tested mean contribution advantage and wins count tested markets. Reversal means
 a strict change in sign. The cash_change and cash_reversal columns apply the same tests to 36-month

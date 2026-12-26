@@ -166,7 +166,7 @@ def analyse(root, name, metric="score"):
         for i, (k, v) in enumerate(cases, 1):
             result = studio.run(p | {k: v}, e, folder/f"case-{i}")["comparisons"]
             for before, after in zip(base, result):
-                rows.append(dict(field=k, value=json.dumps(v), status=evidence[k]["status"],
+                rows.append(dict(field=k, value=json.dumps(v), baseline_status=evidence[k]["status"],
                                  candidate=after["candidate"], case=i, original=before["mean_delta"],
                                  tested=after["mean_delta"], change=after["mean_delta"]-before["mean_delta"],
                                  original_cash=before["contribution_delta"], cash=after["contribution_delta"],

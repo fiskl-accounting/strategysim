@@ -62,6 +62,7 @@ class CalibrationTests(unittest.TestCase):
         with (folder/"sensitivity.csv").open() as f:
             results = list(csv.DictReader(f))
         self.assertEqual(len(results), 3)
+        self.assertEqual({r["baseline_status"] for r in results}, {"observed", "estimated"})
         for r in results:
             diff = c.studio.difference(folder/"base", folder/("case-"+r["case"]))
             self.assertEqual(list(diff["changed_inputs"]), [r["field"]])
