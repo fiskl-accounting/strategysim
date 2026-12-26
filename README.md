@@ -40,6 +40,10 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Adaptive acquisition holdout (v0.13)
+
+Run `python -m examples.holdout --output runs/holdout-013` for 500 matched markets, 32 rules and three levels of delegation. See the [results and private calibration worksheet](docs/holdout.md). No AWS access required.
+
 ## Market uncertainty (v0.12)
 
 [Run matched seasonal markets and evaluate assisted migrations](docs/resilience.md) with Sonnet 4.6, Haiku 5.5 and Luna.
