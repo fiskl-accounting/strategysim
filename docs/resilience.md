@@ -2,7 +2,7 @@
 
 Use --seasonal on the research CLI for v0.12. The original CLI defaults
 remain available to reproduce the earlier experiment. The new series
-replaces Nova with EU Claude Sonnet 4.6 using adaptive thinking. Haiku 5.5
+replaces Nova with EU Claude Sonnet 4.6 using a 4,096-token thinking budget within the 16,384-token output ceiling. Haiku 5.5
 uses its EU profile and GPT-5.6 Luna still requires explicit global routing,
 potentially outside the EU. All three output ceilings are 16,384 tokens.
 
@@ -70,6 +70,8 @@ export SIM_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 mkdir -p private
 python -m examples.research_lab policy --seasonal > private/research12.json
 python -m examples.research_lab check --seasonal --global-luna
+# Optional one-call Sonnet diagnostic
+python -m examples.research_lab smoke --seasonal --sonnet-only --max-calls 1
 python -m examples.research_lab smoke --seasonal --global-luna --max-calls 3
 python -m examples.research_lab run --seasonal --global-luna --output runs/research12 --repeats 3 --max-calls 114 --retry-invalid
 ```

@@ -87,15 +87,20 @@ def execute(args, session=None):
     if args.action == "policy":
         print(json.dumps(policy(args.account, roster), indent=2))
         return
-    if args.action != "baseline" and not args.global_luna:
+    only_sonnet = getattr(args, "sonnet_only", False)
+    if only_sonnet:
+        if not seasonal or args.action not in ("smoke", "check"):
+            raise ValueError("--sonnet-only requires seasonal smoke or check")
+        roster = {"sonnet": lab.SONNET}
+    if args.action != "baseline" and not only_sonnet and not args.global_luna:
         raise ValueError("Luna routes outside the EU. Specify --global-luna to opt in")
     opts = SimpleNamespace(action=args.action, models=[k for k in roster if k != "luna"], information="value",
-                           research=True, global_luna=True, account=args.account, max_calls=args.max_calls,
+                           research=True, global_luna=not only_sonnet, account=args.account, max_calls=args.max_calls,
                            retry_invalid=args.retry_invalid, output=args.output, baseline=args.baseline)
     if seasonal:
         opts.market = season.Market(args.seed)
     if args.action in ("check", "smoke"):
-        if args.action == "smoke":
+        if args.action == "smoke" and not only_sonnet:
             opts.haiku55_max_tokens = 16384
         return lab.execute(opts, session)
     if (not args.baseline and not seasonal) or not args.output or args.repeats < 1:
@@ -192,6 +197,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("action", choices=("policy", "baseline", "check", "smoke", "run"))
     p.add_argument("--seasonal", action="store_true", help="v0.12 resilience series with Sonnet replacing Nova")
+    p.add_argument("--sonnet-only", action="store_true", help="Isolate Sonnet in a seasonal check or smoke test")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--account", default=os.getenv("SIM_ACCOUNT"))
     p.add_argument("--global-luna", action="store_true")

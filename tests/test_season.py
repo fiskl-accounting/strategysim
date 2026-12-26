@@ -67,3 +67,26 @@ class SeasonalTests(unittest.TestCase):
             args.resume=True
             lab.execute(args,session)
             self.assertEqual(len(calls),108)
+
+    @patch("examples.ceo_lab.check")
+    def test_sonnet_smoke_budget(self, check):
+        session = Mock()
+        client = session.client.return_value
+        plan = growth.fixed(.5)(None) | dict(team="none", priority="equal", invest=False,
+                    memory="hold", forecast=dict.fromkeys(evaluation.METRICS, 0))
+        client.converse.return_value = dict(stopReason="end_turn", output={"message": {"content": [
+            {"reasoningContent": {}}, {"text": json.dumps(plan)}]}})
+        errors = Mock(BotoCoreError=RuntimeError, ClientError=RuntimeError)
+        with TemporaryDirectory() as tmp, patch.dict("sys.modules", {
+                "boto3": Mock(), "botocore.config": Mock(), "botocore.exceptions": errors}):
+            args = SimpleNamespace(action="smoke", account="123456789012", global_luna=False,
+                sonnet_only=True, seasonal=True, seed=1, max_calls=1, retry_invalid=False,
+                output=Path(tmp)/"smoke", baseline=None)
+            self.assertEqual(lab.execute(args,session), 1)
+            client.converse.assert_called_once()
+            request = client.converse.call_args.kwargs
+            self.assertEqual(request["modelId"], lab.lab.SONNET)
+            self.assertEqual(request["inferenceConfig"], {"maxTokens":16384})
+            self.assertEqual(request["additionalModelRequestFields"]["thinking"],
+                             {"type":"enabled", "budget_tokens":4096})
+            self.assertEqual(list(check.call_args.args[2]), ["sonnet"])
