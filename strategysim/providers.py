@@ -43,7 +43,7 @@ def aws_error(exc, operation=None):
     return detail
 
 
-def bedrock(model, *, session=None, on_usage=None, max_tokens=None):
+def bedrock(model, *, session=None, on_usage=None, max_tokens=None, luna_schema=None):
     try:
         import boto3
         from botocore.config import Config
@@ -62,10 +62,21 @@ def bedrock(model, *, session=None, on_usage=None, max_tokens=None):
     except (BotoCoreError, ClientError) as exc:
         raise ValueError(aws_error(exc, f"Create Bedrock client for {model}")) from exc
 
+    options = {}
+    if luna_schema is not None:
+        if not model.endswith("openai.gpt-5.6-luna"):
+            raise ValueError("Luna output format requires Luna")
+        operation = client.meta.service_model.operation_model("Converse")
+        if "outputConfig" not in operation.input_shape.members:
+            raise ValueError("Luna structured output requires newer boto3. Run python -m pip install -U boto3")
+        schema = dict(name="quarterly_decision", schema=json.dumps(luna_schema, allow_nan=False))
+        options = dict(outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": schema}}},
+                       additionalModelRequestFields={"text": {"format": {"strict": True}}})
+
     def complete(prompt):
         try:
             result = client.converse(modelId=model, inferenceConfig={"maxTokens": cap},
-                                     messages=[{"role": "user", "content": [{"text": prompt}]}])
+                                     messages=[{"role": "user", "content": [{"text": prompt}]}], **options)
         except (BotoCoreError, ClientError) as exc:
             raise ValueError(aws_error(exc, f"Converse for {model}")) from exc
         if on_usage:
@@ -74,6 +85,8 @@ def bedrock(model, *, session=None, on_usage=None, max_tokens=None):
             used = result.get("usage", {}).get("outputTokens", "unknown")
             raise ValueError(f"Truncated decision from {model} (maxTokens={cap}, outputTokens={used}). "
                              "No partial decision accepted.")
+        if luna_schema is not None and result.get("stopReason") != "end_turn":
+            raise ValueError(f"Luna decision incomplete ({result.get('stopReason')})")
         return "".join(block["text"] for block in result["output"]["message"]["content"] if "text" in block)
     return complete
 

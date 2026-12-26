@@ -227,7 +227,8 @@ def execute(args, session=None):
         if model == EU["haiku55"] and cap is not None:
             return bedrock(model, session=session, on_usage=record, max_tokens=cap)
         if research and model == LUNA:
-            return bedrock(model, session=session, on_usage=record, max_tokens=16384)
+            return bedrock(model, session=session, on_usage=record, max_tokens=16384,
+                           luna_schema=evaluation.value_schema())
         return bedrock(model, session=session, on_usage=record)
 
     specs = {k: "bedrock:"+m for k, m in models.items()}

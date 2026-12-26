@@ -67,3 +67,10 @@ a verified fact. There is no sharing between models or trials.
 - results.zip includes final trial reports, notes, model decisions and usage.
   Keep it private. It excludes the local series configuration and superseded
   attempt folders. Includes historical controls but no historical raw notes.
+
+Luna decisions use Bedrock Converse strict JSON Schema output. Upgrade
+boto3 if the local Converse service description lacks outputConfig.
+The priority enum is constrained without inferring it from the allocation.
+Existing checkpoints remain valid. When resuming a pre-schema series,
+only subsequent Luna calls use the schema. Record this change when
+comparing response reliability across trials.

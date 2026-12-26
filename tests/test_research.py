@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from examples import research_lab as lab
-from strategysim import evaluation, growth, research
+from strategysim import evaluation, growth, research, providers
 
 
 def decision():
@@ -40,6 +40,7 @@ class ResearchTests(unittest.TestCase):
             status="ACTIVE", inferenceProfileArn=f"arn:aws:bedrock:eu-west-1:{account}:inference-profile/{lab.lab.LUNA}")
         calls = []
         def connect(model, session, on_usage, **kwargs):
+            self.assertEqual("luna_schema" in kwargs, model == lab.lab.LUNA)
             def complete(prompt):
                 board = json.loads(prompt.splitlines()[-1])["board"]
                 self.assertIn("strategic hypothesis", prompt)
@@ -81,3 +82,30 @@ class ResearchTests(unittest.TestCase):
                 self.assertEqual(r["trials"], "3")
             lab.execute(args, session)
             self.assertEqual(len(calls), 109)
+
+    def test_luna_strict_converse(self):
+        session = Mock()
+        client = session.client.return_value
+        members = client.meta.service_model.operation_model.return_value.input_shape
+        members.members = {}
+        schema = evaluation.value_schema()
+        exceptions = Mock(BotoCoreError=RuntimeError, ClientError=RuntimeError)
+        with patch.dict("sys.modules", {"boto3": Mock(), "botocore.config": Mock(),
+                                        "botocore.exceptions": exceptions}):
+            with self.assertRaisesRegex(ValueError, "newer boto3"):
+                providers.bedrock(lab.lab.LUNA, session=session, luna_schema=schema)
+            members.members = {"outputConfig": True}
+            call = providers.bedrock(lab.lab.LUNA, session=session, luna_schema=schema)
+            client.converse.return_value = dict(stopReason="end_turn", output={
+                "message": {"content": [{"text":json.dumps(decision())}]}})
+            growth.validate(json.loads(call("Q2")), "value")
+            args = client.converse.call_args.kwargs
+            fmt = args["outputConfig"]["textFormat"]
+            self.assertEqual(fmt["type"], "json_schema")
+            self.assertTrue(args["additionalModelRequestFields"]["text"]["format"]["strict"])
+            body = json.loads(fmt["structure"]["jsonSchema"]["schema"])
+            self.assertEqual(body["required"], evaluation.decision_keys("value"))
+            self.assertEqual(body["properties"]["priority"]["enum"], ["direct","firms","equal","pause"])
+            for node in (body, body["properties"]["forecast"]):
+                self.assertFalse(node["additionalProperties"])
+                self.assertEqual(set(node["required"]), set(node["properties"]))
