@@ -14,7 +14,16 @@ from strategysim import __version__, portfolio as model
 def memory(root):
     events = c.entries(root)
     studies = [r for r in events if r["kind"] in ("portfolio", "study")]
-    return dict(last=studies[-1] if studies else None,
+    last = studies[-1] if studies else None
+    changed = {}
+    if last and last["kind"] == "portfolio":
+        name = last["name"]
+        if not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,60}", name):
+            raise ValueError("Invalid journal study name")
+        saved = studio.load(root/"portfolios"/name/"profile.json")
+        current, _ = c.current(root)
+        changed = {k: [saved[k], v] for k, v in current.items() if saved[k] != v}
+    return dict(last=last, profile_changes=changed,
                 questions=[r["follow_up"] for r in events if r.get("follow_up")],
                 notes=[r["text"] for r in events if r["kind"] == "note"],
                 portfolios=[r["name"] for r in studies if r["kind"] == "portfolio"])
@@ -28,7 +37,7 @@ def run(root, name, *, experiment=None, follow=None, metric="cash"):
         raise FileExistsError("Use a new study name")
     context = memory(root)
     if follow is not None:
-        if follow not in context["portfolios"]:
+        if not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,60}", follow) or follow not in context["portfolios"]:
             raise ValueError("Unknown parent study")
         parent = dest.parent/follow
         p, e, prior, evidence = (studio.load(parent/f) for f in
@@ -80,8 +89,15 @@ def run(root, name, *, experiment=None, follow=None, metric="cash"):
     if follow:
         summary.update(previous_winner=prior["winner"],
                        response_effect={k: prior["outcomes"][k][primary]-v[primary] for k, v in outcomes.items()})
-    suggestion = ("Repeat with response disabled to isolate competitive effects."
-                  if e["response"] else "Retest the leading allocation on unused seeds with competitors active.")
+    challenger = max((k for k in outcomes if k != winner), key=lambda k: outcomes[k][primary])
+    gap = outcomes[winner][primary]-outcomes[challenger][primary]
+    summary.update(runner_up=challenger, mean_lead=gap)
+    if e["response"]:
+        suggestion = f"Does {winner} still lead {challenger} without competitive responses?"
+    elif follow and prior["winner"] != winner:
+        suggestion = f"The leader changed from {prior['winner']} to {winner}. Test intermediate response strengths."
+    else:
+        suggestion = f"Does {winner} still lead {challenger} with active competitors on fresh market seeds?"
     summary["next_question"] = suggestion
     dest.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=dest.parent) as tmp:
