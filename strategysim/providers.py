@@ -63,6 +63,8 @@ def bedrock(model, *, session=None, on_usage=None, max_tokens=None, luna_schema=
         raise ValueError(aws_error(exc, f"Create Bedrock client for {model}")) from exc
 
     options = {}
+    if model == "eu.anthropic.claude-sonnet-4-6":
+        options["additionalModelRequestFields"] = {"thinking": {"type": "adaptive"}}
     if luna_schema is not None:
         if not model.endswith("openai.gpt-5.6-luna"):
             raise ValueError("Luna output format requires Luna")

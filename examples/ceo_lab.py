@@ -15,6 +15,7 @@ from strategysim.growth import STRATEGIES, Limits, run, simulate, summarise, val
 from strategysim.providers import aws_error, bedrock
 
 EU = {**MODELS, "haiku55": "eu.anthropic.claude-haiku-5-5"}
+SONNET = "eu.anthropic.claude-sonnet-4-6"
 LUNA = "global.openai.gpt-5.6-luna"
 
 
@@ -137,7 +138,7 @@ def restore(folder, config):
         if not isinstance(plans, list) or len(plans) > (config["deal"]["months"]+2)//3:
             raise ValueError("Invalid checkpoint length")
         for plan in plans:
-            validate(plan, config["information"])
+            validate(plan, config["information"], "market" in config)
         if sum(r["model"] == models[name] for r in usage) < len(plans):
             raise ValueError(f"Missing usage records for {name}")
     return saved, usage
@@ -148,7 +149,8 @@ def execute(args, session=None):
     resume = getattr(args, "resume", None)
     if resume and args.action != "run":
         raise ValueError("--resume applies only to run")
-    models = {name: EU[name] for name in args.models}
+    market = getattr(args, "market", None)
+    models = {name: SONNET if name == "sonnet" else EU[name] for name in args.models}
     cap = getattr(args, "haiku55_max_tokens", None)
     if cap is not None and ("haiku55" not in models or args.action not in ("run", "smoke")
                             or not 1024 <= cap <= 32768):
@@ -179,6 +181,8 @@ def execute(args, session=None):
     config = dict(models=selected, information=args.information, deal=asdict(d), limits=asdict(limits))
     if research:
         config["strategic_memory"] = True
+    if market:
+        config["market"] = json.loads(json.dumps(asdict(market)))
     if resume == Path("latest"):
         resume = latest_checkpoint(config)
     saved, usage = restore(resume, config) if resume else ({}, [])
@@ -226,14 +230,20 @@ def execute(args, session=None):
             print(f"{len(usage)-previous}/{maximum} {model}", flush=True)
         if model == EU["haiku55"] and cap is not None:
             return bedrock(model, session=session, on_usage=record, max_tokens=cap)
+        if model == SONNET:
+            return bedrock(model, session=session, on_usage=record, max_tokens=16384)
         if research and model == LUNA:
+            schema = evaluation.value_schema()
+            if market:
+                schema["properties"]["team"] = {"type": "string", "enum": ["none", "seasonal", "booked", "dedicated"]}
+                schema["required"].append("team")
             return bedrock(model, session=session, on_usage=record, max_tokens=16384,
-                           luna_schema=evaluation.value_schema())
+                           luna_schema=schema)
         return bedrock(model, session=session, on_usage=record)
 
     specs = {k: "bedrock:"+m for k, m in models.items()}
     results = run(d, limits, output, specs, args.max_calls, connect=connect, mode=args.information,
-                  saved=saved, initialise=initialise, on_adjustment=adjustment, retry_invalid=retry, strategic=research)
+                  saved=saved, initialise=initialise, on_adjustment=adjustment, retry_invalid=retry, strategic=research, market=market)
     if args.action == "run" and not research:
         compare(original, results, output)
     print(f"Completed {len(usage)-previous} new requests. Reports in {output}")
