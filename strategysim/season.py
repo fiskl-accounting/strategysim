@@ -49,12 +49,15 @@ def replay(deal, limits, market, plans, staffing):
                 staff_cost=sum(r["team"] for r in rows)*market.monthly_fee)
 
 
-def controls(deal, limits, market):
+def controls(deal, limits, market, *, include=None):
     from . import growth, valuation
     results = []
     for channel, share in list(growth.STRATEGIES.items())+[("adaptive", None)]:
         for q in (None, 1):
             for staffing in ("none", "seasonal", "booked", "dedicated"):
+                name = channel+("_upgrade" if q else "")+"_"+staffing
+                if include is not None and name not in include:
+                    continue
                 tail = []
                 def choose(v):
                     if share is not None:
@@ -68,7 +71,6 @@ def controls(deal, limits, market):
 
                 rows, _ = growth.simulate(deal, limits, choose, market=market, staffing=staffing,
                                           buy_quarter=q, tail=tail)
-                name = channel+("_upgrade" if q else "")+"_"+staffing
                 results.append(dict(strategy=name, **growth.summarise(rows, limits),
                                     **valuation.score(deal, limits, rows, tail)))
     return sorted(results, key=lambda r: -r["value_score"])
