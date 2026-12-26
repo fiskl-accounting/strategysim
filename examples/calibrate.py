@@ -16,14 +16,20 @@ from strategysim import __version__
 FIELDS = ["field", "value", "status", "source"]
 MONTHS = ["month", "direct_mrr", "paying_direct", "opening_direct", "lost_direct",
           "ready_files", "authorised_files"]
-QUESTIONS = [
-    (["budget", "monthly_sales_limit"], "What starting cash and monthly acquisition limit can we use in USD?"),
-    (["monthly_price", "direct_churn"], "What do paying direct clients pay monthly and how many leave?"),
-    (["delegation", "blackout"], "When do firms stop onboarding and what share of ready files can we handle?"),
-    (["monthly_fee", "assisted_slots"], "What does a staffed month cost and how many migrations can it handle?"),
-    (["clients_per_firm", "discount"], "How large is a typical practice and what discount do its clients receive?"),
-    (["onboarding_slots", "firm_slots"], "What are the monthly platform and firm migration limits?"),
-]
+QUESTIONS = {
+    "budget": "How much starting cash is available in USD?",
+    "monthly_sales_limit": "What is the monthly acquisition spending cap?",
+    "monthly_price": "What is monthly revenue per paying direct client?",
+    "direct_churn": "What share of opening direct accounts leave each month?",
+    "delegation": "What fraction of ready files can firms authorise?",
+    "blackout": "Which months have no practice onboarding capacity?",
+    "monthly_fee": "What does a staffed month cost?",
+    "assisted_slots": "How many migrations can a team handle per month?",
+    "clients_per_firm": "How large is the typical practice?",
+    "discount": "What discount applies to managed clients?",
+    "onboarding_slots": "How many clients can the platform activate each month?",
+    "firm_slots": "How many clients can practices migrate in a normal month?",
+}
 
 
 def dump(path, data):
@@ -70,7 +76,8 @@ def guide(root):
     p, evidence = current(root)
     unknown = [k for k, v in evidence.items() if v["status"] == "unknown"]
     return dict(business=p["business"], question=studio.load(root/"experiment.json")["title"],
-                questions=[text for keys, text in QUESTIONS if set(keys).intersection(unknown)][:3],
+                questions=[text for key, text in QUESTIONS.items() if key in unknown][:3],
+                import_warnings=[w for event in entries(root) for w in event.get("warnings", [])],
                 unknown=unknown, profile=p, evidence=evidence)
 
 
@@ -101,6 +108,7 @@ def monthly(rows):
 
 def ingest(root, path, replace=False):
     p, evidence = current(root)
+    warnings = []
     raw = path.read_bytes()
     reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")), strict=True)
     rows = list(reader)
@@ -109,6 +117,12 @@ def ingest(root, path, replace=False):
     changes = {}
     if reader.fieldnames == MONTHS:
         changes = monthly(rows)
+        ordered = sorted(rows, key=lambda r: r["month"])
+        for first, second in zip(ordered, ordered[1:]):
+            y, m = map(int, first["month"].split("-"))
+            following = f"{y + m//12:04d}-{m%12+1:02d}"
+            if second["month"] == following and first["paying_direct"] != second["opening_direct"]:
+                warnings.append(f"Check {following} opening direct accounts against prior closing count")
     elif reader.fieldnames == FIELDS:
         for row in rows:
             k, value, status, source = (row[f].strip() for f in FIELDS)
@@ -126,7 +140,7 @@ def ingest(root, path, replace=False):
         p[k] = value
         evidence[k] = dict(status=status, source=source, digest=sha256(raw).hexdigest())
     studio.validate(p, studio.load(root/"experiment.json"))
-    append(root, "import", profile=p, evidence=evidence, fields=list(changes))
+    append(root, "import", profile=p, evidence=evidence, fields=list(changes), warnings=warnings)
     return guide(root)
 
 
@@ -159,12 +173,12 @@ def analyse(root, name, metric="score"):
     dest.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=dest.parent) as tmp:
         folder = Path(tmp)/"study"
-        base = studio.run(p, e, folder/"base")["comparisons"]
+        base = studio.run(p, e, folder/"base", metric=metric)["comparisons"]
         dump(folder/"evidence.json", evidence)
         dump(folder/"ranges.json", ranges)
         rows = []
         for i, (k, v) in enumerate(cases, 1):
-            result = studio.run(p | {k: v}, e, folder/f"case-{i}")["comparisons"]
+            result = studio.run(p | {k: v}, e, folder/f"case-{i}", metric=metric)["comparisons"]
             for before, after in zip(base, result):
                 rows.append(dict(field=k, value=json.dumps(v), baseline_status=evidence[k]["status"],
                                  candidate=after["candidate"], case=i, original=before["mean_delta"],
@@ -173,7 +187,7 @@ def analyse(root, name, metric="score"):
                                  cash_change=after["contribution_delta"]-before["contribution_delta"],
                                  cash_reversal=after["contribution_delta"]*before["contribution_delta"] < 0,
                                  conflicting=after["contribution_delta"]*after["mean_delta"] < 0,
-                                 wins=after["wins"],
+                                 wins=after["wins"], cash_wins=after["cash_wins"],
                                  reversal=after["mean_delta"]*before["mean_delta"] < 0))
         change = "cash_change" if metric == "cash" else "change"
         flip = "cash_reversal" if metric == "cash" else "reversal"

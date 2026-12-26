@@ -32,7 +32,7 @@ per month after discounts, excluding tax. Align paying accounts with revenue.
 Lost accounts are from the opening active direct cohort. Count each eligible
 migration file once and count those the firm authorised Fiskl to migrate.
 Ratios of totals estimate monthly_price, direct_churn and delegation, respectively.
-Zero exposure leaves the field untouched. The example yields $45, 1% and 41.67%.
+Zero exposure leaves the field untouched. Review guide warnings for mismatched consecutive opening and closing counts. The example yields $45, 1% and 41.67%.
 An observed historical ratio can still be a poor predictor of the next season.
 
 ```csv
@@ -71,7 +71,7 @@ are mean score advantages in USD, change is tested minus original, cash is the
 tested mean contribution advantage and wins count tested markets. Reversal means
 a strict change in sign. The cash_change and cash_reversal columns apply the same tests to 36-month
 cash contribution. Conflicting flags opposite signs for cash and score under the
-tested input. Wins count score wins regardless of ranking metric. Use --metric
+tested input. Wins count score wins and cash_wins count cash wins. The selected metric opens first in HTML. Use --metric
 cash for a cash decision or --metric score (default) for a longer-term decision.
 Ranking uses the selected metric and the largest absolute change per field across
 tested values and candidates. It depends on the chosen ranges, excludes interactions

@@ -29,6 +29,8 @@ class CalibrationTests(unittest.TestCase):
         p = state["profile"]
         self.assertEqual((p["monthly_price"], p["direct_churn"], p["delegation"]), (45, .01, .4))
         self.assertEqual(state["evidence"]["delegation"]["status"], "observed")
+        self.assertEqual(len(state["import_warnings"]), 1)
+        self.assertFalse(any("authorise" in q for q in state["questions"]))
         self.assertIn("monthly_fee", state["unknown"])
         self.assertNotIn("direct_churn", state["unknown"])
         with self.assertRaises(ValueError):
@@ -88,6 +90,8 @@ class CalibrationTests(unittest.TestCase):
         with (self.root/"studies/operating/sensitivity.csv").open() as f:
             cases = list(csv.DictReader(f))
         self.assertEqual(item["ranking"][0]["metric"], "cash")
+        self.assertIn("<option selected>Cash", (self.root/"studies/operating/base/report.html").read_text())
+        self.assertEqual(sum(item["comparisons"][0]["cash_"+k] for k in ("wins","losses","ties")), 5)
         self.assertEqual(item["ranking"][0]["max_change"],
                          max(abs(float(r["cash_change"])) for r in cases))
         for r in cases:

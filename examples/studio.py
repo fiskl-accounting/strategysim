@@ -114,7 +114,7 @@ def simulate(deal, limits, market, plan):
             "staffed_months": sum(row["team"] for row in rows)}
 
 
-def run(p, e, out):
+def run(p, e, out, *, metric="score"):
     validate(p, e)
     if out.exists():
         raise FileExistsError(f"Choose a new directory instead of {out}")
@@ -132,7 +132,11 @@ def run(p, e, out):
                            for key in ("value_score", "contribution", "mrr", "waiting", "staffed_months")})
              for name in e["strategies"]}
     paired = [compare(rows, name, base) for name in means if name != base]
-    summary = dict(version=__version__, created=datetime.now(timezone.utc).isoformat(),
+    for pair in paired:
+        cash = [row[pair["candidate"]]["contribution"] - row[base]["contribution"] for row in rows]
+        pair.update(cash_wins=sum(x >= .005 for x in cash), cash_losses=sum(x <= -.005 for x in cash),
+                    cash_ties=sum(abs(x) < .005 for x in cash))
+    summary = dict(version=__version__, metric=metric, created=datetime.now(timezone.utc).isoformat(),
                    outcomes=means, comparisons=paired)
     html = render(p, e, summary, rows)
     out.mkdir(parents=True, exist_ok=False)

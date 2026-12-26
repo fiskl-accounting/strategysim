@@ -9,6 +9,7 @@ def render(profile, experiment, summary, rows):
     keys = ("value_score", "contribution", "mrr")
     data = {name: [[row[name]["seed"], *(row[name][k]-row[baseline][k] for k in keys)]
                    for row in rows] for name in names}
+    selected = " selected" if summary.get("metric") == "cash" else ""
     options = "".join(f"<option>{escape(n)}</option>" for n in names)
     table = ""
     for name, r in summary["outcomes"].items():
@@ -39,7 +40,7 @@ summary{{font-weight:bold}}footer{{font-size:13px}}pre{{white-space:pre-wrap;ove
 <h1>{escape(experiment['title'])}</h1>
 <p>{len(rows):,} matched markets · 36 months · USD · Simulation with assumed inputs</p>
 <section><div class="row"><label>Compare <select id="choice">{options}</select> with <b>{baseline}</b></label>
-<select aria-label="Metric" id="metric"><option>Business score</option><option>Cash contribution</option>
+<select aria-label="Metric" id="metric"><option>Business score</option><option{selected}>Cash contribution</option>
 <option>Final monthly revenue</option></select></div>
 <div id="stats" class="stats"></div>
 <h2>Change from baseline across markets</h2>
