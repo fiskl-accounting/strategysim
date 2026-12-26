@@ -8,6 +8,21 @@ MODES = ("classic", "board", "memory", "forecast")
 METRICS = ("spend", "activated", "closing_mrr", "closing_cash", "waiting")
 
 
+PRIORITIES = ("direct", "firms", "equal", "pause")
+
+
+def value_schema():
+    """Closed JSON schema for the Bedrock Luna research entrant."""
+    def obj(fields):
+        return dict(type="object", properties=fields, required=list(fields), additionalProperties=False)
+
+    return obj(dict(direct_share={"type": "number"}, spend_fraction={"type": "number"},
+                    rationale={"type": "string"}, memory={"type": "string"},
+                    priority={"type": "string", "enum": list(PRIORITIES)},
+                    forecast=obj({key: {"type": "number"} for key in METRICS}),
+                    invest={"type": "boolean"}))
+
+
 def decision_keys(mode):
     keys = ["direct_share", "spend_fraction", "rationale"]
     if mode in ("memory", "forecast", "value"):
@@ -49,7 +64,7 @@ def validate_extra(plan, mode):
     if mode == "value" and type(plan.get("invest")) is not bool:
         raise ValueError("invest must be a boolean")
     if mode in ("forecast", "value"):
-        if plan.get("priority") not in ("direct", "firms", "equal", "pause"):
+        if plan.get("priority") not in PRIORITIES:
             raise ValueError("Missing or unknown priority")
         forecast = plan.get("forecast")
         if not isinstance(forecast, dict) or set(forecast) != set(METRICS):

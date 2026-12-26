@@ -40,6 +40,10 @@ python -m examples.compare_channels --export runs/channels.json
 python -m strategysim runs/channels.json --output runs/channel-control
 ```
 
+## Research Lab (v0.11)
+
+[Run repeated Bedrock tournaments](docs/research-lab.md) with Nova 2 Lite, Haiku 5.5 and GPT-5.6 Luna against six fixed controls.
+
 ## Business value (v0.10)
 
 [Compare retained customers, pipeline and onboarding investment](docs/business-value.md) using the v0.9 lab ledger or a fresh Bedrock run.

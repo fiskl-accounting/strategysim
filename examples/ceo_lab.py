@@ -131,7 +131,7 @@ def restore(folder, config):
         raise ValueError("Expected a lab run with completed strategies")
     models = config["models"]
     saved = {k: v for k, v in log.items() if k not in STRATEGIES}
-    if not saved or not set(saved).issubset(models):
+    if (not saved and not config.get("strategic_memory")) or not set(saved).issubset(models):
         raise ValueError("No matching saved model decisions. Check --models")
     for name, plans in saved.items():
         if not isinstance(plans, list) or len(plans) > (config["deal"]["months"]+2)//3:
@@ -144,6 +144,7 @@ def restore(folder, config):
 
 
 def execute(args, session=None):
+    research = getattr(args, "research", False)
     resume = getattr(args, "resume", None)
     if resume and args.action != "run":
         raise ValueError("--resume applies only to run")
@@ -161,7 +162,7 @@ def execute(args, session=None):
         return
     d = Deal(**json.loads((ROOT/"scenarios/distribution.json").read_text()))
     limits = Limits(**json.loads((ROOT/"scenarios/growth.json").read_text()))
-    if args.information == "value" and args.action in ("baseline", "run") and not args.baseline:
+    if args.information == "value" and args.action in ("baseline", "run") and not args.baseline and not research:
         raise ValueError("Supply --baseline with the completed v0.9 lab directory")
     if args.action == "baseline":
         original = baseline(locate(args.baseline), d, limits, args.information == "value")
@@ -176,6 +177,8 @@ def execute(args, session=None):
         d = replace(d, months=3)
     selected = models | ({"luna": LUNA} if args.global_luna else {})
     config = dict(models=selected, information=args.information, deal=asdict(d), limits=asdict(limits))
+    if research:
+        config["strategic_memory"] = True
     if resume == Path("latest"):
         resume = latest_checkpoint(config)
     saved, usage = restore(resume, config) if resume else ({}, [])
@@ -188,7 +191,7 @@ def execute(args, session=None):
         print(f"Reusing {reused} decisions. {count} remaining. Up to {maximum} new requests.")
     if args.action != "check" and args.max_calls < count:
         raise ValueError(f"Set --max-calls {count} to allow up to {count} requests")
-    if args.action == "run":
+    if args.action == "run" and not research:
         original = baseline(locate(args.baseline), d, limits, args.information == "value")
     check(session, args.account, models)
     if args.global_luna:
@@ -223,14 +226,18 @@ def execute(args, session=None):
             print(f"{len(usage)-previous}/{maximum} {model}", flush=True)
         if model == EU["haiku55"] and cap is not None:
             return bedrock(model, session=session, on_usage=record, max_tokens=cap)
+        if research and model == LUNA:
+            return bedrock(model, session=session, on_usage=record, max_tokens=16384,
+                           luna_schema=evaluation.value_schema())
         return bedrock(model, session=session, on_usage=record)
 
     specs = {k: "bedrock:"+m for k, m in models.items()}
     results = run(d, limits, output, specs, args.max_calls, connect=connect, mode=args.information,
-                  saved=saved, initialise=initialise, on_adjustment=adjustment, retry_invalid=retry)
-    if args.action == "run":
+                  saved=saved, initialise=initialise, on_adjustment=adjustment, retry_invalid=retry, strategic=research)
+    if args.action == "run" and not research:
         compare(original, results, output)
     print(f"Completed {len(usage)-previous} new requests. Reports in {output}")
+    return len(usage)-previous
 
 
 def main():
