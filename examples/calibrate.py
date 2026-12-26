@@ -209,6 +209,8 @@ def analyse(root, name, metric="score"):
 def export(root, output):
     entries(root)
     paths = [root/f for f in ("journal.jsonl", "ranges.json", "experiment.json")]
+    if (root/"portfolio.json").is_file():
+        paths.append(root/"portfolio.json")
     for folder in (root/"studies").glob("*"):
         if not (folder/"ranking.json").is_file():
             continue

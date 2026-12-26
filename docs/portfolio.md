@@ -2,16 +2,19 @@
 
 Run from the checkout with Python 3.10+. Use an existing calibration workspace or initialise one once.
 
-    python -m examples.calibrate init private/demo --business "Demo Books"
+    python -m examples.portfolio init private/demo --business "Demo Books"
     python -m examples.portfolio memory private/demo
-    python -m examples.portfolio template > private/plan.json
-    python -m examples.portfolio run private/demo private/plan.json launch --metric cash
+    python -m examples.portfolio run private/demo private/demo/portfolio.json launch --metric cash
     python -m examples.calibrate note private/demo "Review the leading strategy" --follow-up "Does the ranking depend on rival responses?"
     python -m examples.portfolio memory private/demo
     python -m examples.portfolio follow private/demo launch passive
     python -m examples.calibrate export private/demo private/results.zip
 
-Edit the template before running. Give each study a new name. Use the current profile
+Edit portfolio.json before running. For an existing calibration workspace use
+`python -m examples.portfolio template` to generate it in an unused file.
+Default market count is 100. Change markets for larger studies. Summary means,
+medians, percentiles, wins and losses in comparisons follow the selected metric.
+score_delta always includes runoff. contribution_delta excludes it. Give each study a new name. Use the current profile
 from calibration. The memory command recalls the latest study, recorded questions,
 notes and portfolio IDs. Follow uses the named parent's frozen experiment, evidence,
 profile, ranking metric and market seeds. It switches off only competitive reaction.

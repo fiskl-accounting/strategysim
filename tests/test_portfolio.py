@@ -60,6 +60,10 @@ class PortfolioTests(unittest.TestCase):
             root = Path(tmp)/"session"
             lab.c.init(root, "Test")
             baseline = lab.run(root, "one", experiment=self.e)
+            for item in baseline["comparisons"]:
+                self.assertEqual(item["mean_delta"], item["contribution_delta"])
+                self.assertEqual(item["wins"], item["cash_wins"])
+                self.assertEqual(item["metric"], "cash")
             lab.c.append(root, "note", text="Decision", follow_up="Rival response?")
             archive = Path(tmp)/"export.zip"
             lab.c.export(root, archive)

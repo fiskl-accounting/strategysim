@@ -3,7 +3,7 @@ import argparse
 import json
 import re
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median, quantiles
 from tempfile import TemporaryDirectory
 
 from examples import calibrate as c, studio
@@ -76,6 +76,15 @@ def run(root, name, *, experiment=None, follow=None, metric="cash"):
         pair = compare(rows, label, base)
         gains = [r[label]["contribution"]-r[base]["contribution"] for r in rows]
         pair.update(cash_wins=sum(d >= .005 for d in gains), cash_losses=sum(d <= -.005 for d in gains))
+        pair["metric"] = metric
+        if metric == "cash":
+            cuts = quantiles(gains, n=10, method="inclusive")
+            pair.update(score_delta=pair["mean_delta"], mean_delta=mean(gains),
+                        median_delta=median(gains), p10=cuts[0], p90=cuts[-1],
+                        wins=pair["cash_wins"], losses=pair["cash_losses"],
+                        ties=len(rows)-pair["cash_wins"]-pair["cash_losses"])
+        else:
+            pair["score_delta"] = pair["mean_delta"]
         comparisons.append(pair)
     summary = dict(version=__version__, metric=metric, winner=winner, model="portfolio",
                    outcomes=outcomes, comparisons=comparisons, parent=follow)
@@ -116,6 +125,9 @@ def run(root, name, *, experiment=None, follow=None, metric="cash"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
+    init = sub.add_parser("init")
+    init.add_argument("root", type=Path)
+    init.add_argument("--business", required=True)
     sub.add_parser("template")
     sub.add_parser("memory").add_argument("root", type=Path)
     for key in ("run", "follow"):
@@ -129,7 +141,12 @@ def main():
         cmd.add_argument("name")
     a = parser.parse_args()
     try:
-        if a.action == "template":
+        if a.action == "init":
+            c.init(a.root, a.business)
+            c.dump(a.root/"portfolio.json", model.DEFAULT)
+            data = dict(business=a.business, plan=str(a.root/"portfolio.json"),
+                        question=model.DEFAULT["title"], markets=model.DEFAULT["markets"])
+        elif a.action == "template":
             data = model.DEFAULT
         elif a.action == "memory":
             data = memory(a.root)
