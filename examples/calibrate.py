@@ -1,8 +1,8 @@
 """Private, portable calibration workspace for StrategySim Studio."""
 import argparse
 import csv
-import json
 import io
+import json
 import re
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -130,7 +130,9 @@ def ingest(root, path, replace=False):
     return guide(root)
 
 
-def analyse(root, name):
+def analyse(root, name, metric="score"):
+    if metric not in ("cash", "score"):
+        raise ValueError("Choose score or cash")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,60}", name):
         raise ValueError("Use a short study name with letters, digits, underscores or hyphens")
     dest = root/"studies"/name
@@ -167,20 +169,26 @@ def analyse(root, name):
                 rows.append(dict(field=k, value=json.dumps(v), status=evidence[k]["status"],
                                  candidate=after["candidate"], case=i, original=before["mean_delta"],
                                  tested=after["mean_delta"], change=after["mean_delta"]-before["mean_delta"],
-                                 cash=after["contribution_delta"], wins=after["wins"],
+                                 original_cash=before["contribution_delta"], cash=after["contribution_delta"],
+                                 cash_change=after["contribution_delta"]-before["contribution_delta"],
+                                 cash_reversal=after["contribution_delta"]*before["contribution_delta"] < 0,
+                                 conflicting=after["contribution_delta"]*after["mean_delta"] < 0,
+                                 wins=after["wins"],
                                  reversal=after["mean_delta"]*before["mean_delta"] < 0))
-        rows.sort(key=lambda r: -abs(r["change"]))
+        change = "cash_change" if metric == "cash" else "change"
+        flip = "cash_reversal" if metric == "cash" else "reversal"
+        rows.sort(key=lambda r: -abs(r[change]))
         studio.write(folder/"sensitivity.csv", rows)
         ranking = []
         for k in ranges:
             subset = [r for r in rows if r["field"] == k]
-            ranking.append(dict(field=k, max_change=abs(subset[0]["change"]),
-                                reversal=any(r["reversal"] for r in subset)))
+            ranking.append(dict(field=k, metric=metric, max_change=abs(subset[0][change]),
+                                reversal=any(r[flip] for r in subset)))
         ranking.sort(key=lambda r: -r["max_change"])
         dump(folder/"ranking.json", ranking)
         folder.rename(dest)
     return append(root, "study", name=name, question=e["title"], markets=e["markets"],
-                  start=e["start"], comparisons=base, ranking=ranking,
+                  metric=metric, start=e["start"], comparisons=base, ranking=ranking,
                   unknown=[k for k, v in evidence.items() if v["status"] == "unknown"])
 
 
@@ -212,6 +220,7 @@ def main():
     cmds["import"].add_argument("file", type=Path)
     cmds["import"].add_argument("--replace", action="store_true")
     cmds["study"].add_argument("name")
+    cmds["study"].add_argument("--metric", choices=["score", "cash"], default="score")
     cmds["note"].add_argument("text")
     cmds["note"].add_argument("--follow-up", default="")
     cmds["export"].add_argument("output", type=Path)
@@ -225,7 +234,7 @@ def main():
         elif a.action == "import":
             result = ingest(root, a.file, a.replace)
         elif a.action == "study":
-            result = analyse(root, a.name)
+            result = analyse(root, a.name, a.metric)
         elif a.action == "note":
             entries(root)
             result = append(root, "note", text=a.text, follow_up=a.follow_up)

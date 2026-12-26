@@ -7,7 +7,7 @@ network or model credentials are required. Keep one writer per workspace.
     python -m examples.calibrate guide private/demo
     python -m examples.calibrate import private/demo private/demo/monthly.csv
     python -m examples.calibrate import private/demo private/demo/answers.csv
-    python -m examples.calibrate study private/demo pilot
+    python -m examples.calibrate study private/demo pilot --metric cash
     python -m examples.calibrate note private/demo "Pilot deferred" --follow-up "Measure approvals."
     python -m examples.calibrate journal private/demo
     python -m examples.calibrate export private/demo private/research.zip
@@ -68,7 +68,11 @@ studies/pilot open base/report.html, sensitivity.csv and case-N/report.html.
 Each row compares one candidate against the named baseline. Original and tested
 are mean score advantages in USD, change is tested minus original, cash is the
 tested mean contribution advantage and wins count tested markets. Reversal means
-a strict change in sign. Ranking uses the largest absolute change per field across
+a strict change in sign. The cash_change and cash_reversal columns apply the same tests to 36-month
+cash contribution. Conflicting flags opposite signs for cash and score under the
+tested input. Wins count score wins regardless of ranking metric. Use --metric
+cash for a cash decision or --metric score (default) for a longer-term decision.
+Ranking uses the selected metric and the largest absolute change per field across
 tested values and candidates. It depends on the chosen ranges, excludes interactions
 and cannot establish an exact break-even point or causal effect.
 
