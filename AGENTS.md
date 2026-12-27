@@ -1,5 +1,16 @@
 # Operating StrategySim
 
+| Business question | Workflow | Guide |
+|---|---|---|
+| How robust is a roadmap across uncertain assumptions? | examples.uncertainty | [Configurable studies](docs/uncertainty.md) |
+| Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
+| Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
+
+For joint uncertainty, run the JSON design with --check first. Use the historical
+stream only for an explicit replication. Report the control, outright and shared
+wins, survival, mean gain and assumptions to measure. Give the user report.md
+and research.zip. A reference CSV is optional for checking historical results.
+
 For engineering studies, read [the roadmap](ROADMAP.md) and report survival,
 joint wins, the paired interval and the decision threshold. Flag valuation reversals
 and uncalibrated inputs. Include manifest.json with the research archive.

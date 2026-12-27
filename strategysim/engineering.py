@@ -28,16 +28,16 @@ DEFAULT = dict(seniors=3, juniors=2, designers=1, junior_weight=.55, maintenance
 RIVALS = {"quickbooks": "automation", "xero": "accountants", "sage": "international"}
 
 
-def validate(c):
+def validate(c, *, catalog=PROJECTS, vendors=None):
     optional = {"vendor_impact", "minimum_gain"}
     if not isinstance(c, dict) or set(c) | optional != set(DEFAULT):
         raise ValueError("Use the complete engineering template")
     finite(c.get("minimum_gain", 0), "minimum_gain")
     overrides = c.get("vendor_impact", {})
-    if not isinstance(overrides, dict) or set(overrides) - (set(RIVALS) | {"fiskl"}):
+    if not isinstance(overrides, dict) or set(overrides) - (vendors or (set(RIVALS) | {"fiskl"})):
         raise ValueError("Unknown vendor")
     for changes in overrides.values():
-        if not isinstance(changes, dict) or set(changes) - set(PROJECTS):
+        if not isinstance(changes, dict) or set(changes) - set(catalog):
             raise ValueError("Unknown project")
         for project, factor in changes.items():
             finite(factor, project, 0, 3)
@@ -49,20 +49,21 @@ def validate(c):
     if not c["review_share"]:
         raise ValueError("Reserve senior review capacity")
     finite(c["referrals"], "referrals", 0, 1)
-    if not isinstance(c["impact"], dict) or set(c["impact"]) != set(PROJECTS):
+    if not isinstance(c["impact"], dict) or set(c["impact"]) != set(catalog):
         raise ValueError("Supply impact for every project")
     for key, multiplier in c["impact"].items():
         finite(multiplier, key, 0, 3)
-    if not isinstance(c["plans"], dict) or set(c["plans"]) != set(PLANS):
+    if not isinstance(c["plans"], dict) or (vendors is None and set(c["plans"]) != set(PLANS)):
         raise ValueError("Use all five plan names")
     for plan in c["plans"].values():
-        if (not isinstance(plan, list) or not plan or any(x not in tuple(PROJECTS) for x in plan)
+        if (not isinstance(plan, list) or (not plan and vendors is None) or any(x not in tuple(catalog) for x in plan)
                 or len(set(plan)) != len(plan)):
-            raise ValueError("Use a nonempty ordered list of distinct project IDs")
+            raise ValueError("Use an ordered list of distinct project IDs")
 
 
 class Team:
-    def __init__(self, config, plan, seed, seat):
+    def __init__(self, config, plan, seed, seat, catalog=PROJECTS):
+        self.catalog = catalog
         self.c = config
         self.queue = list(plan)
         self.rng = Random(f"capacity/{seed}/{seat}")
@@ -78,7 +79,7 @@ class Team:
     def month(self, m, state, effects, funded=True):
         for due, project in self.pending:
             if due == m:
-                increments = PROJECTS[project][3] if project in PROJECTS else {project: .025}
+                increments = self.catalog[project][3] if project in self.catalog else {project: .025}
                 for key, delta in increments.items():
                     gain = delta*effects.get(project, 1)
                     if key == "conversion":
@@ -102,7 +103,7 @@ class Team:
         if not self.queue or not funded:
             return
         if self.remaining is None:
-            self.remaining = [12, 2, 2] if self.shared else list(PROJECTS[self.queue[0]][:3])
+            self.remaining = [12, 2, 2] if self.shared else list(self.catalog[self.queue[0]][:3])
         review = c["seniors"]*c["review_share"]
         capacity = (c["seniors"]-review+c["juniors"]*c["junior_weight"], review, c["designers"])
         residual = (need-supply*availability*funded for need, supply in zip(self.remaining, capacity))
@@ -122,28 +123,38 @@ def funding(engine, seat, spend):
     return min(1., max(0., spend-due)/normal) if normal > 0 else 0.
 
 
-def match(raw, config, plan, seed):
-    validate(config)
+def match(raw, config, plan, seed, *, experiment=None):
+    if experiment is None:
+        validate(config)
+    options = experiment or {}
+    focal = options.get("focal", "fiskl")
+    catalog = options.get("catalog", PROJECTS)
+    rivals = options.get("rivals", {k: PLANS[v] for k, v in RIVALS.items()})
+    copies = {}
+    imitation = options.get("imitation", 0)
     scenario = Scenario.from_dict(raw)
     # Common shocks and segment mix within each seed, independent of the chosen plan.
-    rng = Random(f"params/{seed}")
+    rng = Random(seed if options.get("legacy_stream") else f"params/{seed}")
     segments = []
+    practices = any(s.id == "accounting_firms" for s in scenario.segments)
     for seg in scenario.segments:
         changes = dict(outside=seg.outside*rng.uniform(.65, 1.35),
                        quality_sensitivity=seg.quality_sensitivity*rng.uniform(.75, 1.25))
-        if seg.id != "accounting_firms":
+        if practices and seg.id != "accounting_firms":
             changes.update(referral_source="accounting_firms", referral_capability="collaboration",
                            referrals_per_account=config["referrals"]*rng.uniform(.5, 1.5)/4)
         segments.append(replace(seg, **changes))
-    effects = {k: config["impact"][k]*rng.uniform(.55, 1.45) for k in PROJECTS}
+    effects = {k: config["impact"][k]*rng.uniform(.55, 1.45) for k in catalog}
     engine = Engine(replace(scenario, segments=tuple(segments), rd_efficiency=0), seed)
     teams, result, execution = {}, {}, {}
     scenario_company = dict(engine.companies)
     for seat in engine.companies:
         factors = config.get("vendor_impact", {}).get(seat, {})
         execution[seat] = {k: v*factors.get(k, 1) for k, v in effects.items()}
-        projects = config["plans"][plan] if seat == "fiskl" else PLANS[RIVALS[seat]]
-        teams[seat] = Team(config if seat == "fiskl" else DEFAULT, projects, seed, seat)
+        projects = config["plans"][plan] if seat == focal else rivals[seat]
+        staffing = config if seat == focal else options.get("rival_team", DEFAULT)
+        teams[seat] = Team(staffing, projects, seed, seat, catalog)
+        teams[seat].roadmap = [k for k in teams[seat].roadmap if k in scenario.capability_names]
         result[seat] = dict(seed=seed, plan=plan, company=seat, cash_pv=0., terminal=0.,
                             profit=0., year1=0., mrr12=0., mrr60=0., survived=True, failure_month=None,
                             marketing=0., additions=0., exits=0., exposure=0., max_debt=0.,
@@ -161,6 +172,10 @@ def match(raw, config, plan, seed):
                                  if j != i and engine.state[j].active), default=0)
                     weights[s] = max(.2, 1+3*(engine.product_fit(i, s)-rival))
                 targets[i] = {s: w/sum(weights.values()) for s, w in weights.items()}
+        for key, delta in copies.pop(m, []):
+            for seat, state in engine.state.items():
+                if seat != focal:
+                    state.capabilities[key] = min(1, state.capabilities[key]+delta)
         commands = {}
         for i, budget in engine.baseline_decisions().items():
             company = engine.companies[i]
@@ -168,11 +183,20 @@ def match(raw, config, plan, seed):
             fraction = funding(engine, i, budget.rd)
             if m <= 60 and fraction < 1:
                 result[i]["constrained_months"] += 1
+            capabilities = engine.state[i].capabilities
+            before = capabilities.copy() if imitation and i == focal else {}
             team.month(m, engine.state[i], execution[i], fraction)
+            for key, previous in before.items():
+                if capabilities[key] > previous:
+                    due = m + options["imitation_lag"]
+                    copies.setdefault(due, []).append((key, (capabilities[key]-previous)*imitation))
             # Conversion improves effective reach at fixed spend, without changing price.
             engine.companies[i] = replace(company, awareness={
                 k: min(1., v*(1+team.conversion)) for k, v in scenario_company[i].awareness.items()})
-            commands[i] = Decision(company.price, budget.marketing, budget.rd, targeting=targets[i])
+            price = company.price
+            if i != focal and m >= options.get("discount_month", 13):
+                price *= 1-options.get("price_cut", 0)
+            commands[i] = Decision(price, budget.marketing, budget.rd, targeting=targets[i])
         monthly, _, _ = engine.step(commands)
         for row in monthly:
             i = row["company"]
@@ -206,7 +230,7 @@ def match(raw, config, plan, seed):
         r["idle_months"] = team.idle
         r["dropped"] = ", ".join(team.dropped)
         r["unreleased"] = ", ".join(k for k in config["plans"][plan] if k not in
-                                   {project for _, project in team.launches}) if i == "fiskl" else ""
+                                   {project for _, project in team.launches}) if i == focal else ""
         r["terminal_pv"] = r["terminal"]/(1+rate)**60
         r["value"] = r["cash_pv"]+r["terminal_pv"]
         r["launches"] = ", ".join(f"M{m} {k}" for m, k in teams[i].launches)

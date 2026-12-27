@@ -16,3 +16,4 @@ scenarios/*
 !scenarios/accounting.json
 !scenarios/distribution.json
 !scenarios/growth.json
+!scenarios/uncertainty.json
