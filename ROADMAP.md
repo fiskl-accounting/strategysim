@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.26 are proposed priorities. Contributions should include a
+Releases after v0.27 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -124,9 +124,10 @@ The earlier investment workflow retains its fixed account mix for replay.
 
 ## v0.27 — Configurable investments
 
-Define projects, affected customer stages, dependencies and trade-offs in
-JSON. Compare activation against retention for scheduling, reliability against
-price for developer tools and sales capacity against product work for enterprise.
+[Project portfolios](docs/strategy.md) combine hiring, retention, seat movement
+and paid features under a fixed budget with launch delays, dependencies and
+failure risk. SupportDesk compares three investments and an unspent control.
+Future extensions include prospect activation and explicit price elasticity.
 
 ## v0.28 — Statistical confidence and value of information
 

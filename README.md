@@ -2,7 +2,17 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
-## Start here · v0.26
+## Start here · v0.27
+
+[Hire two salespeople, invest in retention or build a paid AI assistant?](docs/strategy.md)
+Run the matched SupportDesk comparison locally with Python 3.10+ and no API keys.
+
+    python3 -m examples.strategy benchmarks/saas/helpdesk.json scenarios/lifecycle.json scenarios/strategy.json --output runs/investments
+
+Change the budgets, success rates, delays and effects in a copy of the
+[project definitions](scenarios/strategy.json). Read report.md in the output folder.
+
+## Customer lifecycle
 
 [Acquire 1,000 paying customers or expand existing seats?](docs/lifecycle.md)
 Run the SupportDesk example from a fresh checkout using Python 3.10+.

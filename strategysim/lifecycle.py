@@ -62,9 +62,11 @@ def ratio(n, d):
     return n/d if d else None
 
 
-def simulate(profile, design, plan, prices=None):
+def simulate(profile, design, plan, prices=None, *, schedule=None):
     if plan not in PLANS:
         raise ValueError("Unknown lifecycle plan")
+    if schedule is not None and (plan != "hold" or len(schedule) != design["months"]):
+        raise ValueError("A strategy schedule must cover the full hold baseline")
     if prices is None:
         prices = validate(profile, design)
     rule = profile["pricing"]["direct"]
@@ -77,24 +79,31 @@ def simulate(profile, design, plan, prices=None):
         accounts[True, i, prices[i], True] += design["opening_accounts"]*share
     initial = sum(prices[i]*count for (_,i,_,_), count in accounts.items())
     opening = initial
+    previous_prices = prices
     balance = 0.
     rows = []
     for m in range(1, design["months"]+1):
+        action = schedule[m-1] if schedule is not None else {}
+        fee = action.get("unit_fee", 0.)
+        current = [price+fee*q for price,q in zip(prices,levels)] if fee else prices
+        churn = design["churn"]*(1-action.get("churn_reduction",0.))
+        upgrade = design["upgrade"]+action.get("extra_upgrade",0.)
+        downgrade = design["downgrade"]+action.get("extra_downgrade",0.)
         after = defaultdict(float)
         churned = lost = expansion = contraction = unit_add = unit_drop = 0.
         lost_units = offered = accepted = campaign_units = 0.
         for (original,i,floor,eligible), count in accounts.items():
             # A distinct negative marker identifies last month's new payers.
             early = design["early_loss"] if floor == -1 else 0.
-            survivors = count*(1-early)*(1-design["churn"])
-            lost += (count-survivors)*prices[i]
+            survivors = count*(1-early)*(1-churn)
+            lost += (count-survivors)*previous_prices[i]
             lost_units += (count-survivors)*levels[i]
             churned += count-survivors
             # Randomly partition the original book into equal monthly waves.
             wave = eligible and plan == "expand" and m <= months
             contacted = survivors/(months-m+1) if wave else 0.
-            up = design["upgrade"] if i+1 < len(levels) else 0.
-            down = design["downgrade"] if i else 0.
+            up = upgrade if i+1 < len(levels) else 0.
+            down = downgrade if i else 0.
             # Only otherwise stationary accounts with headroom can be induced to move.
             qualified = contacted*(1-up-down) if i+1 < len(levels) else 0.
             extra = qualified*design["take_up"]
@@ -109,13 +118,13 @@ def simulate(profile, design, plan, prices=None):
                 moved = survivors*prob+induced
                 if moved <= 0:
                     continue
-                low = min(floor, prices[j]) if original else 0
+                low = min(floor, current[j]) if original else 0
                 pending = (survivors-contacted)*prob if eligible and plan == "expand" else 0.
                 if pending:
                     after[original,j,low,True] += pending
                 if moved > pending:
                     after[original,j,low,False] += moved-pending
-                change = prices[j]-prices[i]
+                change = current[j]-previous_prices[i]
                 expansion += moved*max(0,change)
                 contraction += moved*max(0,-change)
                 unit_add += moved*max(0,levels[j]-levels[i])
@@ -128,24 +137,30 @@ def simulate(profile, design, plan, prices=None):
             spend = batch*design["paid_cac"]
             if plan == "acquire":
                 new = batch
-                for i, share in mix:
-                    after[False,i,-1,False] += batch*share
-                    new_mrr += batch*share*prices[i]
-                    new_units += batch*share*levels[i]
+        if schedule is not None:
+            new = action["new_accounts"]+action.get("baseline_accounts",0.)
+            spend = action["spend"]
+        if new:
+            for i, share in mix:
+                after[False,i,-1,False] += new*share
+                new_mrr += new*share*current[i]
+                new_units += new*share*levels[i]
         accounts = after
         units = retained = gross = closing = 0.
         for (original,i,floor,_), count in accounts.items():
             units += count*levels[i]
-            closing += count*prices[i]
+            closing += count*current[i]
             if original:
-                retained += count*prices[i]
+                retained += count*current[i]
                 gross += count*floor
         if not isclose(opening+new_mrr+expansion-contraction-lost, closing, abs_tol=1e-6):
             raise ArithmeticError("Revenue bridge failed")
         paying = sum(accounts.values())
         service = paying*design["service_per_account"]
         delivery = units*rule["unit_cost"]
-        net = closing-service-delivery-spend
+        extra_cost = units*action.get("unit_expense",0.)
+        baseline_cac = action.get("baseline_accounts",0.)*design["paid_cac"]
+        net = closing-service-delivery-spend-extra_cost-baseline_cac
         balance += net
         rows.append(dict(plan=plan, month=m, opening_mrr=opening, expansion_mrr=expansion,
                          contraction_mrr=contraction, churn_mrr=lost, new_mrr=new_mrr,
@@ -157,5 +172,9 @@ def simulate(profile, design, plan, prices=None):
                          dropped_units=unit_drop, units=units, eligible_offers=offered,
                          acceptances=accepted, campaign_units=campaign_units, revenue=closing,
                          delivery=delivery, service=service, spend=spend, net=net, contribution=balance))
+        if schedule is not None:
+            rows[-1].update(baseline_cac=baseline_cac, addon_revenue=units*fee, addon_cost=extra_cost, churn_rate=churn,
+                            active=action["active"], payroll=action["payroll"])
         opening = closing
+        previous_prices = current
     return rows
