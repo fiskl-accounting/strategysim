@@ -2,7 +2,16 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
-## Start here · v0.22
+## Start here · v0.23
+
+[Compare direct activation with automated practice migration](docs/investment.md)
+on the same engineering team. Run offline from a checkout with Python 3.10+.
+All inputs are synthetic.
+
+    python3 -m examples.investment scenarios/investment.json scenarios/customers.json --check
+    python3 -m examples.investment scenarios/investment.json scenarios/customers.json --output runs/investment
+
+## Customer and distribution economics
 
 Compare [1,000 prospects with 20 accounting firms](docs/customers.md) across
 1,500 matched synthetic markets, including seasonal assistance and tooling.
