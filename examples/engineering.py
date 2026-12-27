@@ -1,0 +1,103 @@
+"""Five-year, matched, offline engineering tournaments."""
+import argparse
+import json
+from pathlib import Path
+from statistics import mean, median, quantiles
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from examples import boardroom as b
+from strategysim import __version__, engineering as eng
+from strategysim.__main__ import write
+
+
+def study(out, config, markets=100, start=19001):
+    eng.validate(config)
+    if type(markets) is not int or not 2 <= markets <= 2000 or type(start) is not int or start < 1:
+        raise ValueError("Use 2–2000 markets and a positive starting seed")
+    raw = b.read(b.ROOT/"scenarios/accounting.json")
+    raw["companies"] = [c for c in raw["companies"] if c["id"] in b.SEATS]
+    raw.update(economics={}, market_shock=.35)
+    out.mkdir(parents=True, exist_ok=False)
+    b.dump(out/"design.json", dict(version=__version__, start=start, markets=markets, scenario=raw,
+                                   projects=eng.PROJECTS, rivals=eng.RIVALS))
+    b.dump(out/"config.json", config)
+    results, yearly, paired = [], [], []
+    for seed in range(start, start+markets):
+        own = {}
+        for name in eng.PLANS:
+            rows, years = eng.match(raw, config, name, seed)
+            yearly.extend(years)
+            for row in rows.values():
+                row["rank"] = 1+sum(r["value"] > row["value"] for r in rows.values())
+            results.extend(rows.values())
+            own[name] = rows["fiskl"]
+        for name, row in own.items():
+            paired.append(dict(seed=seed, plan=name, first=int(row["rank"]==1),
+                               regret=max(r["value"] for r in own.values())-row["value"],
+                               **{k: row[k]-own["balanced"][k] for k in
+                                  ("year1", "profit", "cash_pv", "terminal_pv", "value", "mrr60")}))
+    summary = []
+    for name in eng.PLANS:
+        group = [r for r in paired if r["plan"] == name]
+        own = [r for r in results if r["company"] == "fiskl" and r["plan"] == name]
+        gains = [r["value"] for r in group]
+        cuts = quantiles(gains, n=10, method="inclusive")
+        summary.append(dict(plan=name, n=markets, mean_gain=mean(gains), median_gain=median(gains),
+                            p10=cuts[0], p90=cuts[-1], beats_balanced=sum(x >= .005 for x in gains),
+                            best_plan=sum(r["regret"] < .005 for r in group),
+                            market_first=sum(r["first"] for r in group),
+                            both_live_y1=sum(r["released12"] >= 2 for r in own),
+                            **{k+"_delta": mean(r[k] for r in group) for k in
+                               ("year1", "profit", "cash_pv", "terminal_pv", "mrr60")},
+                            **{k: mean(r[k] for r in own) for k in ("value", "year1", "profit", "terminal", "mrr60")}))
+    summary.sort(key=lambda r: -r["mean_gain"])
+    for key, data in dict(tournaments=results, yearly=yearly, paired=paired, summary=summary).items():
+        write(out/(key+".csv"), data)
+    report = ["# Fiskl engineering priorities", "",
+              f"{markets} matched synthetic markets, seeds {start}–{start+markets-1}. "
+              "The four vendor seats use rules and the same five buyer segments. No live model calls.",
+              "", "All changes below use the balanced plan as the comparator. Figures are USD.",
+              "", "| Plan | Mean present value change | Year 1 profit change | 10th percentile | Best plan | Vendor wins |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for r in summary:
+        report.append(f"| {r['plan']} | {r['mean_gain']:+,.0f} | {r['year1_delta']:+,.0f} | "
+                      f"{r['p10']:+,.0f} | {r['best_plan']} | {r['market_first']} |")
+    report.extend(["", "## What the team starts in year one", ""])
+    for name, projects in config["plans"].items():
+        report.append(f"- **{name}** — " + " then ".join(k.replace("_", " ") for k in projects))
+    report.extend(["", f"Each team runs one project at a time. Fiskl has {config['seniors']} senior and "
+                   f"{config['juniors']} junior developers plus {config['designers']} designer(s). "
+                   "Projects use separate implementation, senior review and design capacity. "
+                   "Unfinished work carries over. All plans then follow the same backlog.",
+                   "", f"Present value combines 60 monthly net cash flows and {config['tail_months']} months of "
+                   f"continued operations discounted at {config['monthly_discount']:.2%} per month. "
+                   "This is a comparison of simulated cash flows, not a sale valuation. "
+                   "Best plan compares Fiskl with its other choices. Vendor wins compare Fiskl with rivals. "
+                   "Ties count for both. Review the assumed feature impacts and referral rates before deciding."])
+    (out/"report.md").write_text("\n".join(report)+"\n", encoding="utf-8")
+    with ZipFile(out/"research.zip", "x", ZIP_DEFLATED) as z:
+        for f in ("design.json","config.json","tournaments.csv","yearly.csv","paired.csv","summary.csv","report.md"):
+            z.write(out/f, f)
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("template")
+    run = sub.add_parser("run")
+    run.add_argument("--config", type=Path)
+    run.add_argument("--output", type=Path, required=True)
+    run.add_argument("--markets", type=int, default=100)
+    run.add_argument("--start", type=int, default=19001)
+    args = parser.parse_args()
+    try:
+        data = (eng.DEFAULT if args.action == "template" else
+                study(args.output, b.read(args.config) if args.config else eng.DEFAULT, args.markets, args.start))
+        print(json.dumps(data, indent=2))
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()
