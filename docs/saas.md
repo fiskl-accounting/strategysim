@@ -1,11 +1,10 @@
 # Choose a SaaS business profile
 
-Start with a flat monthly subscription. The model supports direct prospects,
+Choose a [monthly billing model](pricing.md). The model supports direct prospects,
 partners onboarding groups of paying accounts, or both. It simulates four
 quarterly intakes, a year of engineering decisions and subsequent follow-up.
 A partner represents an organisation that can bring multiple accounts and
-lose them together. This may suit agencies or resellers. Affiliate clicks,
-individual seat billing and usage-based charges have different economics.
+lose them together. This may suit agencies or resellers. Affiliate clicks that do not convey account ownership need different economics.
 
 ## Try a supported example
 
@@ -40,7 +39,7 @@ the settings once. Further changes belong in the generated workspace.
 
 | Key | Meaning |
 |---|---|
-| name, pricing | Business name and flat billing. Other pricing modes fail before files are created. |
+| name, pricing | Business name and flat billing or a rate card per active channel. |
 | channels | Nonempty list containing direct, partner or both |
 | terms | Display labels for direct, partner, customers, activation, migration, hold and parallel. Use plural nouns for the first three. |
 | deal | Customer economics including businesses, firms, clients_per_firm, monthly_price, partner_list_price, acquisition costs and discount |
@@ -56,7 +55,7 @@ in common CSV schemas. Project IDs and raw parameters use stable machine keys.
 Only enabled plans appear in the comparisons. Each profile retains both
 project definitions for editing.
 
-For new profiles the independent partner list price starts at USD 40 before
+For new flat profiles the independent partner list price starts at USD 40 before
 discount. Set it explicitly or choose zero to share the direct list price.
 Legacy designs without the field keep their shared price. Only direct pricing
 is fitted from price observations. Changing a fixed value in customers.json
@@ -68,7 +67,6 @@ in profile.json. Control staffing and project assumptions in investment.json.
 Direct-only compares improving trial activation with holding. Partner-only
 compares onboarding improvements with holding. Mixed studies also compare
 both build orders and parallel work. Renaming a project preserves its
-actual model effects. No pricing experiment, retention project or hiring
-decision is inferred. The [investment guide](investment.md) documents the
+actual model effects. Price elasticity, retention projects and hiring decisions are outside the study. The [investment guide](investment.md) documents the
 underlying mechanics. The older examples.customers command remains a
 separate fixed-reach study with both channels.

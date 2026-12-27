@@ -55,7 +55,7 @@ def read_observations(path, profile):
             raise ValueError("Use the aggregate CSV header exactly")
         for i, r in enumerate(reader, 2):
             if r.get("metric") in {"seat_expansion", "usage_revenue", "seat_contraction"}:
-                raise ValueError(f"Unsupported billing metric on row {i}. Only flat subscriptions are modelled.")
+                raise ValueError(f"Unsupported aggregate on row {i}. Set the pricing mix in profile.json.")
             try:
                 if None in r or any(not x for x in r.values()):
                     raise ValueError

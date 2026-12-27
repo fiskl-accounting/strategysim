@@ -143,8 +143,12 @@ def schedule(spec, sample, plan, months):
         live.update({p: month+1 for p in finished})
 
 
-def simulate(d, f, lives, spec, sample, plan):
+BILLING = ("list_revenue", "discount_value", "revenue", "delivery", "service", "commission", "support")
+
+
+def simulate(d, f, lives, spec, sample, plan, rates=None):
     """Four quarterly waves, same channel opportunities for every plan."""
+    rates = rates or {}
     cohorts = []
     for row in schedule(spec, sample, plan, d.months):
         m = row["month"]
@@ -168,10 +172,15 @@ def simulate(d, f, lives, spec, sample, plan):
         queue = sum(c.queue for c in cohorts if c.partner)
         slots = 0 if (m-1)%12+1 in f.blackout else f.slots+active*spec["extra_slots"]
         share = min(1, slots/queue) if queue else 0
-        row.update(direct=0., partner=0., direct_added=0., partner_added=0., paying=0.,
+        row.update(dict.fromkeys(BILLING, 0.))
+        row.update(direct_units=0., partner_units=0., direct=0., partner=0., direct_added=0., partner_added=0., paying=0.,
                    migration_spend=0., trials=0., acquisition=0.)
         for c in cohorts:
-            r = c.bill(m, terms, funnel, share, False, 0)
+            channel = "partner" if c.partner else "direct"
+            r = c.bill(m, terms, funnel, share, False, 0, rates.get(channel))
+            for key in BILLING:
+                row[key] += r[key]
+            row[channel+"_units"] += r["consumed"]
             row[r["channel"]] += r["net"]
             row[r["channel"]+"_added"] += r["added"]
             row["paying"] += r["paying"]

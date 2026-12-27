@@ -1,5 +1,6 @@
-"""User-facing language and optional channels for flat subscription studies."""
+"""User-facing language and optional channels for subscription studies."""
 from .engine import finite
+from .pricing import quotes
 
 TERMS = dict(direct="direct prospects", partner="partners", customers="accounts",
              activation="Trial activation", migration="Partner onboarding",
@@ -12,12 +13,10 @@ RANGES = {"direct": {"direct_activation", "direct_payment", "direct_churn"},
 
 
 def setup(name, channels, terms=None, pricing="flat"):
-    if pricing != "flat":
-        raise ValueError("Unsupported pricing model. Only flat monthly subscriptions are supported. "
-                         "Seat expansion, usage and tiered revenue require separate models.")
     if (not isinstance(channels, list) or not channels or not set(channels) <= CHANNELS.keys()
             or len(set(channels)) != len(channels)):
         raise ValueError("Choose direct, partner or both exactly once")
+    quotes(pricing, channels)
     if terms is None:
         terms = {}
     if not isinstance(terms, dict) or set(terms)-TERMS.keys():

@@ -3,6 +3,9 @@
 From a fresh checkout run the standard-library test suite.
 
     python3 -m unittest discover -s tests -p test_saas.py -v
+    python3 -m unittest discover -s tests -p test_pricing.py -v
+    python3 benchmarks/saas/run.py --output runs/reference
+    python3 benchmarks/saas/run.py --markets 100 --output runs/sample
 
 CI runs this suite on every push and pull request through unittest discovery.
 Each supported fixture runs the private profile, review and investment
@@ -18,10 +21,13 @@ For a longer study use [the profile commands](../../docs/saas.md).
 | [Fleet reseller](reseller.json) | Invest in bulk setup? | Portfolio only with December closure |
 | [Accounting](accounting.json) | Trial activation or ledger migration? | Historical shared list price and closures |
 | [Enterprise](enterprise.json) | Improve activation during long company trials? | Flat subscription with three trial months |
-| [Helpdesk](helpdesk.json) | Per-seat revenue and expansion | Explicitly unsupported |
-| [Developer API](developer.json) | Metered usage revenue | Explicitly unsupported |
+| [Helpdesk](helpdesk.json) | Per-seat billing | Weighted seat charges |
+| [Developer API](developer.json) | Metered usage revenue | Cost per thousand calls |
+| [Graduated API](tiered.json) | Discount larger volumes? | Price each band per account |
+| [Hybrid API](hybrid.json) | Include an allowance? | Base and chargeable overage |
 
-The two rejection fixtures check model boundaries. They do not produce
-business results. The suite also checks zero-channel rejection, disabled
+A 12-market run checks the 26 frozen values. Other market counts produce
+study outputs without comparing to the 12-market reference. Compare the three
+API profiles at the same assumed usage and customer demand. The suite also checks zero-channel rejection, disabled
 channel isolation, sparse evidence, terminology and price coupling.
 All examples are synthetic. Report changes to pinned values in a pull request.

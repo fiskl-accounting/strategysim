@@ -1,0 +1,35 @@
+{
+  "name": "UsageAPI hybrid",
+  "channels": [
+    "direct"
+  ],
+  "terms": {
+    "direct": "trial projects",
+    "customers": "projects",
+    "activation": "First successful API call"
+  },
+  "pricing": {
+    "direct": {
+      "model": "hybrid",
+      "mix": [
+        [
+          20,
+          0.5
+        ],
+        [
+          120,
+          0.4
+        ],
+        [
+          500,
+          0.1
+        ]
+      ],
+      "unit_cost": 0.22,
+      "base": 25,
+      "included": 50,
+      "unit_price": 0.4,
+      "unit": "thousand calls"
+    }
+  }
+}
