@@ -3,9 +3,9 @@
 Use a checkout of this version and Python 3.10+. No installation, API key or AWS
 access is needed. Replace output paths with fresh directories for each run.
 
-    python -m examples.engineering run --markets 200 --start 19001 --output runs/main
-    python -m examples.engineering template > runs/alternative.json
-    python -m examples.engineering run --markets 200 --start 19001 --config runs/alternative.json --output runs/test
+    python3 -m examples.engineering run --markets 200 --start 19001 --output runs/main
+    python3 -m examples.engineering template > runs/alternative.json
+    python3 -m examples.engineering run --markets 200 --start 19001 --config runs/alternative.json --output runs/test
 
 Edit the template before the second command that runs the simulation. Compare paired
 differences on identical seeds. All results use synthetic inputs in USD. Never infer
@@ -29,6 +29,7 @@ One project can be in development at a time. A quarter need not end for work to 
 The team may start another first-year item through month 12. An unfinished item
 carries over, delaying the same follow-on maintenance and enhancement backlog
 for everyone. New features apply before customer decisions in the launch month.
+Unstarted first-year items expire at month 13 and appear in the dropped column.
 A launch in month 13 does not count towards first-year profit.
 
 The sample team is three seniors, two juniors at 55% effective throughput and one
@@ -67,10 +68,48 @@ Best plan compares Fiskl with its own alternatives. Vendor wins compare it to ot
 companies. A plan can win the first comparison but rarely beat the market leader.
 Check month 12 delivery, downside, median and win counts before interpreting the mean.
 
+## Interpreting v0.20 results
+
+Parameter draws now use a separate random stream from monthly demand shocks.
+Repeat earlier baselines and alternatives together. The same seed in v0.19 and
+v0.20 represents different markets. Old templates remain valid. Two optional
+settings support targeted comparisons.
+
+- Set `vendor_impact` to `{"fiskl": {"auto_coding": 1.5}}` to multiply just
+  Fiskl's execution of that project. Each local factor ranges from 0 to 3 and
+  defaults to 1. The existing impact setting affects every company. Effective
+  awareness caps at 1.
+- Set `minimum_gain` to the smallest absolute present value change in USD that
+  would justify switching plans. The default zero applies no business hurdle.
+  Choose this threshold before running a study.
+
+Seats operating at month 60 rank ahead of failed seats, then by present value
+rounded to cents. Annual rows after closure retain cash and cumulative profit
+with zero MRR and active false. No liquidation or funding penalty is estimated.
+All-failed markets award no wins. Joint first places get a separate count per
+tied plan. Regret remains the raw dollar gap to the largest financial value.
+Summaries sort by failure count then mean value. No automatic value verdict
+is issued when either side fails in any matched market.
+
+The approximate interval is the mean paired gain plus or minus 1.96 times its
+sample standard deviation divided by the square root of the market count.
+Below 30 markets the interval is exploratory and the report withholds a verdict.
+An interval must lie entirely beyond the positive or negative decision threshold
+for a directional verdict. The 10th and 90th percentiles describe individual
+market outcomes. Neither measure captures uncertainty about the model itself.
+
+Available feature funding is spend after upkeep and outstanding debt divided
+by the usual feature budget, capped at full capacity. The team time reserve
+remains separate. Work below 1e-10 person-months is treated as complete.
+Idle months count funded months without queued work through month 60.
+Unreleased items include delayed launches beyond the continuation horizon.
+The manifest records Python, Git revision and tracked edits when available,
+plus SHA-256 hashes of the seven study files. Retain the checkout if edited.
+
 ## Separate interactive five-year boardroom
 
-    python -m examples.boardroom benchmark runs/control --five-year
-    python -m examples.boardroom start runs/interactive --five-year
+    python3 -m examples.boardroom benchmark runs/control --five-year
+    python3 -m examples.boardroom start runs/interactive --five-year
 
 Follow [boardroom handoff](boardroom.md) for independent seats. This mode keeps
 quarterly pricing, targeting and roadmap choices open. It uses generic capability

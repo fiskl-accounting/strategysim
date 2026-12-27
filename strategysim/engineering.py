@@ -24,13 +24,23 @@ PLANS = dict(balanced=["practice_portal", "auto_coding"],
 DEFAULT = dict(seniors=3, juniors=2, designers=1, junior_weight=.55, maintenance=.30,
                review_share=.22, interruption=.20, release_lag=1, monthly_discount=.01,
                tail_months=24, referrals=.02, impact={name: 1 for name in PROJECTS},
-               plans=PLANS)
+               plans=PLANS, vendor_impact={}, minimum_gain=0)
 RIVALS = {"quickbooks": "automation", "xero": "accountants", "sage": "international"}
 
 
 def validate(c):
-    if not isinstance(c, dict) or set(c) != set(DEFAULT):
+    optional = {"vendor_impact", "minimum_gain"}
+    if not isinstance(c, dict) or set(c) | optional != set(DEFAULT):
         raise ValueError("Use the complete engineering template")
+    finite(c.get("minimum_gain", 0), "minimum_gain")
+    overrides = c.get("vendor_impact", {})
+    if not isinstance(overrides, dict) or set(overrides) - (set(RIVALS) | {"fiskl"}):
+        raise ValueError("Unknown vendor")
+    for changes in overrides.values():
+        if not isinstance(changes, dict) or set(changes) - set(PROJECTS):
+            raise ValueError("Unknown project")
+        for project, factor in changes.items():
+            finite(factor, project, 0, 3)
     for k in ("seniors", "juniors", "designers", "release_lag", "tail_months"):
         if type(c[k]) is not int or not (0 if k in ("juniors", "tail_months") else 1) <= c[k] <= 60:
             raise ValueError(f"Invalid {k}")
@@ -62,6 +72,8 @@ class Team:
         self.shared = False
         self.conversion = 0
         self.launches = []
+        self.idle = 0
+        self.dropped = []
 
     def month(self, m, state, effects, funded=True):
         for due, project in self.pending:
@@ -76,27 +88,45 @@ class Team:
                 self.launches.append((m, project))
         c = self.c
         availability = (1-c["maintenance"])*(1-self.rng.uniform(0, c["interruption"]))
+        if m > 60:
+            return  # Only scheduled launches can land during continuation.
+        if m > 12 and not self.shared:
+            keep = int(self.remaining is not None)
+            self.dropped.extend(self.queue[keep:])
+            self.queue = self.queue[:keep]
         if m > 12 and self.remaining is None and not self.shared:
             self.queue = self.roadmap.copy()
             self.shared = True
+        if not self.queue and funded:
+            self.idle += 1
         if not self.queue or not funded:
             return
         if self.remaining is None:
             self.remaining = [12, 2, 2] if self.shared else list(PROJECTS[self.queue[0]][:3])
         review = c["seniors"]*c["review_share"]
         capacity = (c["seniors"]-review+c["juniors"]*c["junior_weight"], review, c["designers"])
-        self.remaining = [max(0, need-supply*availability)
-                          for need, supply in zip(self.remaining, capacity)]
+        residual = (need-supply*availability*funded for need, supply in zip(self.remaining, capacity))
+        self.remaining = [x if x > 1e-10 else 0 for x in residual]
         if not any(self.remaining):
             self.pending.append((m+c["release_lag"], self.queue.pop(0)))
             self.remaining = None
+
+
+def funding(engine, seat, spend):
+    """Fraction of normal feature capacity left after upkeep and accumulated debt."""
+    company = engine.companies[seat]
+    econ = engine.scenario.economics
+    upkeep = econ.maintenance_fraction * company.rd_scale if econ else 0
+    due = upkeep + engine.state[seat].technical_debt
+    normal = company.rd - upkeep
+    return min(1., max(0., spend-due)/normal) if normal > 0 else 0.
 
 
 def match(raw, config, plan, seed):
     validate(config)
     scenario = Scenario.from_dict(raw)
     # Common shocks and segment mix within each seed, independent of the chosen plan.
-    rng = Random(seed)
+    rng = Random(f"params/{seed}")
     segments = []
     for seg in scenario.segments:
         changes = dict(outside=seg.outside*rng.uniform(.65, 1.35),
@@ -107,13 +137,17 @@ def match(raw, config, plan, seed):
         segments.append(replace(seg, **changes))
     effects = {k: config["impact"][k]*rng.uniform(.55, 1.45) for k in PROJECTS}
     engine = Engine(replace(scenario, segments=tuple(segments), rd_efficiency=0), seed)
-    teams, result = {}, {}
+    teams, result, execution = {}, {}, {}
     scenario_company = dict(engine.companies)
     for seat in engine.companies:
+        factors = config.get("vendor_impact", {}).get(seat, {})
+        execution[seat] = {k: v*factors.get(k, 1) for k, v in effects.items()}
         projects = config["plans"][plan] if seat == "fiskl" else PLANS[RIVALS[seat]]
         teams[seat] = Team(config if seat == "fiskl" else DEFAULT, projects, seed, seat)
         result[seat] = dict(seed=seed, plan=plan, company=seat, cash_pv=0., terminal=0.,
-                            profit=0., year1=0., mrr12=0., mrr60=0., survived=True)
+                            profit=0., year1=0., mrr12=0., mrr60=0., survived=True, failure_month=None,
+                            marketing=0., additions=0., exits=0., exposure=0., max_debt=0.,
+                            constrained_months=0)
     rate = config["monthly_discount"]
     yearly = []
     for m in range(1, 61+config["tail_months"]):
@@ -131,10 +165,13 @@ def match(raw, config, plan, seed):
         for i, budget in engine.baseline_decisions().items():
             company = engine.companies[i]
             team = teams[i]
-            team.month(m, engine.state[i], effects, m <= 60 and budget.rd >= company.rd)
+            fraction = funding(engine, i, budget.rd)
+            if m <= 60 and fraction < 1:
+                result[i]["constrained_months"] += 1
+            team.month(m, engine.state[i], execution[i], fraction)
             # Conversion improves effective reach at fixed spend, without changing price.
             engine.companies[i] = replace(company, awareness={
-                k: v*(1+team.conversion) for k, v in scenario_company[i].awareness.items()})
+                k: min(1., v*(1+team.conversion)) for k, v in scenario_company[i].awareness.items()})
             commands[i] = Decision(company.price, budget.marketing, budget.rd, targeting=targets[i])
         monthly, _, _ = engine.step(commands)
         for row in monthly:
@@ -145,16 +182,31 @@ def match(raw, config, plan, seed):
                 r["profit"] += profit
                 r["cash_pv"] += profit/(1+rate)**m
                 r["survived"] = row["active"]
+                if not row["active"]:
+                    r["failure_month"] = m
+                r["marketing"] += row["marketing"]
+                r["additions"] += row["acquired"]
+                r["exits"] += row["lost"]
+                r["exposure"] += row["opening_customers"]
+                r["max_debt"] = max(r["max_debt"], row.get("technical_debt", 0))
                 if m <= 12:
                     r["year1"] += profit
                 if m in (12, 60):
                     r[f"mrr{m}"] = row["mrr"]
-                if m % 12 == 0:
-                    yearly.append(dict(seed=seed, plan=plan, company=i, year=m//12,
-                                       profit_to_date=r["profit"], mrr=row["mrr"], cash=row["cash"]))
             else:
                 r["terminal"] += profit/(1+rate)**(m-60)
+        if m <= 60 and m % 12 == 0:
+            for i, r in result.items():
+                state = engine.state[i]
+                yearly.append(dict(seed=seed, plan=plan, company=i, year=m//12,
+                                   profit_to_date=r["profit"], mrr=engine.mrr(i) if state.active else 0,
+                                   cash=state.cash, active=state.active))
     for i, r in result.items():
+        team = teams[i]
+        r["idle_months"] = team.idle
+        r["dropped"] = ", ".join(team.dropped)
+        r["unreleased"] = ", ".join(k for k in config["plans"][plan] if k not in
+                                   {project for _, project in team.launches}) if i == "fiskl" else ""
         r["terminal_pv"] = r["terminal"]/(1+rate)**60
         r["value"] = r["cash_pv"]+r["terminal_pv"]
         r["launches"] = ", ".join(f"M{m} {k}" for m, k in teams[i].launches)
