@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.27 are proposed priorities. Contributions should include a
+Releases after v0.28 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -131,9 +131,9 @@ Future extensions include prospect activation and explicit price elasticity.
 
 ## v0.28 — Statistical confidence and value of information
 
-Add uncertainty around measured rates, staged pilots and stopping decisions.
-Compare adaptive and fixed plans after charging for research and delay.
-Verify that future information cannot influence current decisions.
+The [sales pilot](docs/pilot.md) measures signed teams with Poisson uncertainty,
+then compares immediate hiring, fixed controls and a precommitted stopping rule.
+Matched runs separate the value of evidence from delay and research costs.
 
 ## v0.29 — Independent AI CEO tournaments
 

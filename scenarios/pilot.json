@@ -1,0 +1,7 @@
+{
+  "project": "sales",
+  "pilot_months": 3,
+  "minimum_monthly_payers": 9,
+  "research_cost": 3000,
+  "exit_cost": 0
+}

@@ -2,6 +2,7 @@
 
 | Business question | Workflow | Guide |
 |---|---|---|
+| Hire now or run a sales pilot? | examples.pilot | [Value of information](docs/pilot.md) |
 | Which strategic investment should we fund? | examples.strategy | [Project portfolios](docs/strategy.md) |
 | Acquire accounts or expand paid seats? | examples.lifecycle | [Cohort economics](docs/lifecycle.md) |
 | Can this model represent my SaaS business? | examples.profile init and run | [SaaS profiles](docs/saas.md) |
@@ -11,6 +12,10 @@
 | How robust is a roadmap across uncertain assumptions? | examples.uncertainty | [Configurable studies](docs/uncertainty.md) |
 | Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
+
+For pilots freeze the decision rule before validation. Distinguish the gain from
+acting on the signal from the cost of delay. Report the control, paired interval,
+downside, assumptions and a sensitivity that could change the recommendation.
 
 For strategic investments compare each plan against hold on matched markets.
 State the funding duration, variable costs, success assumptions and reversal

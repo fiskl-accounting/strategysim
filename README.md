@@ -2,7 +2,17 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
-## Start here · v0.27
+## Start here · v0.28
+
+[Should SupportDesk hire two salespeople now or pilot one for three months?](docs/pilot.md)
+Run locally with Python 3.10+ and no external dependencies.
+
+    python3 -m examples.pilot benchmarks/saas/helpdesk.json scenarios/lifecycle.json scenarios/strategy.json scenarios/pilot.json --output runs/pilot
+
+Read report.md for paired differences and downside. Edit a copy of
+[pilot.json](scenarios/pilot.json) to change the observation window, costs or threshold.
+
+## Strategic investments
 
 [Hire two salespeople, invest in retention or build a paid AI assistant?](docs/strategy.md)
 Run the matched SupportDesk comparison locally with Python 3.10+ and no API keys.
