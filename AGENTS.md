@@ -2,11 +2,17 @@
 
 | Business question | Workflow | Guide |
 |---|---|---|
+| How do we calibrate with aggregate evidence? | examples.profile | [Private profiles](docs/profile.md) |
 | Which channel improvement should engineering build? | examples.investment | [Product investment](docs/investment.md) |
 | Direct prospects or practice portfolios? | examples.customers | [Customer economics](docs/customers.md) |
 | How robust is a roadmap across uncertain assumptions? | examples.uncertainty | [Configurable studies](docs/uncertainty.md) |
 | Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
+
+For calibration, keep profiles and results in private/ or outside Git.
+Separate observed rates from engineering estimates and synthetic assumptions.
+Review held-out errors and missing inputs. Never mark proposed limits approved
+without a user decision. Never publish business data or credentials.
 
 For a product investment, run examples.investment with both JSON inputs and
 --check first. Compare the matched month-12 gains, stress cases and later

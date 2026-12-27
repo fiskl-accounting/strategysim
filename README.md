@@ -2,7 +2,16 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
-## Start here · v0.23
+## Start here · v0.24
+
+[Build a private profile](docs/profile.md) from monthly aggregates. Keep
+commercial data outside version control. Run a chronological holdout review
+before applying estimates to an investment decision.
+
+    python3 -m examples.profile init private/example --name Example --training-end 2026-06-30 --as-of 2026-12-27
+    python3 -m examples.profile review private/example --segment small --output private/review
+
+## Engineering investment
 
 [Compare direct activation with automated practice migration](docs/investment.md)
 on the same engineering team. Run offline from a checkout with Python 3.10+.
