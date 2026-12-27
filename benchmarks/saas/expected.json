@@ -1,0 +1,9 @@
+{
+  "scheduling": {"hold": 0, "activation": -781.47},
+  "reseller": {"hold": 0, "migration": 3506.96},
+  "agency": {"hold": 0, "activation": 343.94, "migration": -1259.03, "activation_first": -2252.73, "migration_first": -2666.70, "parallel": -3260.28},
+  "accounting": {"hold": 0, "activation": 2728.06, "migration": 2974.05, "activation_first": 1476.70, "migration_first": 1915.77, "parallel": -384.09},
+  "enterprise": {"hold": 0, "activation": 1810.46},
+  "helpdesk": "Unsupported pricing model",
+  "developer": "Unsupported pricing model"
+}

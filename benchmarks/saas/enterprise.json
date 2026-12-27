@@ -1,0 +1,7 @@
+{
+  "name": "ContractFlow",
+  "channels": ["direct"],
+  "terms": {"direct": "qualified company trials", "activation": "Guided workspace setup", "customers": "companies"},
+  "deal": {"businesses": 100, "monthly_price": 950, "direct_cac": 1500, "direct_churn": 0.005},
+  "funnel": {"trial_months": 3, "direct_payment": 0.4}
+}

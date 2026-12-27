@@ -1,0 +1,7 @@
+{
+  "name": "LedgerExample",
+  "channels": ["direct", "partner"],
+  "terms": {"partner": "accounting firms", "customers": "ledgers", "migration": "Ledger migration"},
+  "deal": {"partner_list_price": 0},
+  "funnel": {"blackout": [1, 12]}
+}

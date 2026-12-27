@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.24 are proposed priorities. Contributions should include a
+Releases after v0.24.1 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -96,19 +96,49 @@ costs. Review dated evidence and chronological holdout errors by segment
 and channel before applying approved inputs. Engineering estimates remain
 separate. Whole-business forecast validation still requires external actuals.
 
-## v0.25 — Value of information
+## v0.24.1 — Generic SaaS profiles and optional distribution
 
-Test research before development, staged pilots and stopping decisions.
-Compare fixed and adaptive roadmaps after charging for research and delays.
-Vary signal accuracy and verify that unavailable outcomes stay hidden.
+[Business profiles](docs/saas.md) support flat subscriptions with direct,
+partner or mixed acquisition. Choose terminology, onboarding windows and
+independent list prices. Protect sparse cohorts with an exposure minimum.
 
-## v0.26 — Independent AI CEO tournaments
+The [benchmark suite](benchmarks/saas/README.md) checks five supported
+profiles plus explicit rejections for unsupported seat and metered pricing.
+Disabled channels contribute zero activity and have no project choices.
+Preserve historical designs and record intentional changes to reference values.
 
-Run isolated decision makers on the integrated economics. Reconcile each
-quarter's ledger and compare against scripted controls with matched shocks,
-rotated seats and explicit inference budgets.
+## v0.25 — Configurable revenue
 
-## Independent evaluation
+Add seat, usage, tiered and hybrid pricing. Separate billing cadence, unit
+costs and channel discounts. Reconcile charges at pricing boundaries and
+convert the developer and helpdesk rejection cases into positive benchmarks.
 
-Repeat the same question in fresh sessions. Record setup failures, custom code,
-reproducibility, commercial assumptions and any unsupported conclusions.
+## v0.26 — Customer expansion and retention
+
+Model account and seat movements, upgrades, downgrades and net revenue
+retention. Reconcile opening recurring revenue, expansion, contraction, churn
+and closing recurring revenue without counting new business as expansion.
+
+## v0.27 — Configurable investments
+
+Define projects, affected customer stages, dependencies and trade-offs in
+JSON. Compare activation against retention for scheduling, reliability against
+price for developer tools and sales capacity against product work for enterprise.
+
+## v0.28 — Statistical confidence and value of information
+
+Add uncertainty around measured rates, staged pilots and stopping decisions.
+Compare adaptive and fixed plans after charging for research and delay.
+Verify that future information cannot influence current decisions.
+
+## v0.29 — Independent AI CEO tournaments
+
+Run isolated decision makers with matched shocks, rotated seats and explicit
+inference budgets. Reconcile quarterly ledgers against scripted controls.
+
+## v0.30 — Public release candidate and independent evaluation
+
+Give fresh agents the repository URL and unfamiliar business questions.
+Record setup failures, custom code, evidence quality, reproducibility and
+unsupported conclusions. Require the full benchmark suite and a documented
+path from a clean installation to a decision report.

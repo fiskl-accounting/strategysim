@@ -2,7 +2,21 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
-## Start here · v0.24
+## Start here · v0.24.1
+
+Run a SaaS decision locally with Python 3.10+ from a fresh checkout. No API
+keys are needed. Try a self-service scheduling app with no sales partners.
+
+    python3 -m examples.profile init private/schedule --business benchmarks/saas/scheduling.json --training-end 2026-06-30 --as-of 2026-12-27
+    python3 -m examples.profile run private/schedule --segment small --markets 100 --output private/schedule-study
+
+Open private/schedule-study/study/report.md. This example uses synthetic
+inputs. [Choose a business model](docs/saas.md) or [run the SaaS benchmarks](benchmarks/saas/README.md).
+The profile workflow supports flat monthly subscriptions through direct,
+partner or mixed distribution. Seat expansion, tiered and metered revenue
+are outside this release.
+
+## Calibrate with business evidence
 
 [Build a private profile](docs/profile.md) from monthly aggregates. Keep
 commercial data outside version control. Run a chronological holdout review
