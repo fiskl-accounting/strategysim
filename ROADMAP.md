@@ -22,10 +22,14 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-The following releases are proposed priorities. Contributions should include a
+Releases after v0.21 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
+
+The [JSON workflow](docs/uncertainty.md) covers the following capabilities.
+Payroll is an explicit additional expense. Automatic salary modelling remains
+part of the engineering economics work.
 
 - Load validated company, competitor, payroll, project and roadmap definitions.
 - Support arbitrary strategy sets, explicit comparators and a no-build control.

@@ -1,0 +1,827 @@
+{
+  "version": 1,
+  "markets": 1500,
+  "start": 50001,
+  "stream": "global",
+  "legacy_stream": false,
+  "baseline": "none",
+  "preferences": [
+    "log",
+    0.5,
+    2
+  ],
+  "inputs": [
+    {
+      "name": "referrals",
+      "path": "team.referrals",
+      "range": [
+        "log",
+        0.002,
+        0.2
+      ]
+    },
+    {
+      "name": "impact_practice_portal",
+      "path": "impact.practice_portal",
+      "range": [
+        "log",
+        0.3333333333333333,
+        3
+      ]
+    },
+    {
+      "name": "impact_bulk_migration",
+      "path": "impact.bulk_migration",
+      "range": [
+        "log",
+        0.3333333333333333,
+        3
+      ]
+    },
+    {
+      "name": "impact_auto_coding",
+      "path": "impact.auto_coding",
+      "range": [
+        "log",
+        0.3333333333333333,
+        3
+      ]
+    },
+    {
+      "name": "impact_reconciliation",
+      "path": "impact.reconciliation",
+      "range": [
+        "log",
+        0.3333333333333333,
+        3
+      ]
+    },
+    {
+      "name": "impact_foreign_currency",
+      "path": "impact.foreign_currency",
+      "range": [
+        "log",
+        0.3333333333333333,
+        3
+      ]
+    },
+    {
+      "name": "impact_cross_border_tax",
+      "path": "impact.cross_border_tax",
+      "range": [
+        "log",
+        0.3333333333333333,
+        3
+      ]
+    },
+    {
+      "name": "impact_trial_activation",
+      "path": "impact.trial_activation",
+      "range": [
+        "log",
+        0.3333333333333333,
+        3
+      ]
+    },
+    {
+      "name": "impact_import_wizard",
+      "path": "impact.import_wizard",
+      "range": [
+        "log",
+        0.3333333333333333,
+        3
+      ]
+    },
+    {
+      "name": "effort_practice_portal",
+      "path": "projects.practice_portal.scale",
+      "range": [
+        "log",
+        0.6,
+        2
+      ]
+    },
+    {
+      "name": "effort_bulk_migration",
+      "path": "projects.bulk_migration.scale",
+      "range": [
+        "log",
+        0.6,
+        2
+      ]
+    },
+    {
+      "name": "effort_auto_coding",
+      "path": "projects.auto_coding.scale",
+      "range": [
+        "log",
+        0.6,
+        2
+      ]
+    },
+    {
+      "name": "effort_reconciliation",
+      "path": "projects.reconciliation.scale",
+      "range": [
+        "log",
+        0.6,
+        2
+      ]
+    },
+    {
+      "name": "effort_foreign_currency",
+      "path": "projects.foreign_currency.scale",
+      "range": [
+        "log",
+        0.6,
+        2
+      ]
+    },
+    {
+      "name": "effort_cross_border_tax",
+      "path": "projects.cross_border_tax.scale",
+      "range": [
+        "log",
+        0.6,
+        2
+      ]
+    },
+    {
+      "name": "effort_trial_activation",
+      "path": "projects.trial_activation.scale",
+      "range": [
+        "log",
+        0.6,
+        2
+      ]
+    },
+    {
+      "name": "effort_import_wizard",
+      "path": "projects.import_wizard.scale",
+      "range": [
+        "log",
+        0.6,
+        2
+      ]
+    },
+    {
+      "name": "quality_sensitivity",
+      "path": "scenario.segments.*.quality_sensitivity",
+      "range": [
+        "uniform",
+        1,
+        6
+      ]
+    },
+    {
+      "name": "outside_weight",
+      "path": "scenario.segments.*.outside_weight",
+      "range": [
+        "log",
+        2,
+        100
+      ]
+    },
+    {
+      "name": "churn",
+      "path": "scenario.segments.*.involuntary_churn",
+      "range": [
+        "log",
+        0.004,
+        0.06
+      ]
+    },
+    {
+      "name": "review_rate",
+      "path": "scenario.segments.*.review_rate",
+      "range": [
+        "log",
+        0.02,
+        0.15
+      ]
+    },
+    {
+      "name": "search_rate",
+      "path": "scenario.segments.*.search_rate",
+      "range": [
+        "log",
+        0.01,
+        0.08
+      ]
+    },
+    {
+      "name": "switching_bonus",
+      "path": "scenario.segments.*.switching_bonus",
+      "range": [
+        "uniform",
+        1.5,
+        4
+      ]
+    },
+    {
+      "name": "fiskl_awareness",
+      "path": "scenario.companies.fiskl.awareness.*",
+      "range": [
+        "log",
+        0.005,
+        0.1
+      ]
+    },
+    {
+      "name": "price_sensitivity_x",
+      "path": "scenario.segments.*.price_sensitivity",
+      "range": [
+        "uniform",
+        0.5,
+        2
+      ],
+      "multiply": true
+    },
+    {
+      "name": "opening_customers_x",
+      "path": "scenario.companies.fiskl.customers.*",
+      "range": [
+        "log",
+        0.25,
+        2
+      ],
+      "multiply": true
+    },
+    {
+      "name": "practice_segment_size_x",
+      "path": "scenario.segments.accounting_firms.outside",
+      "range": [
+        "log",
+        0.05,
+        1
+      ],
+      "multiply": true
+    },
+    {
+      "name": "maintenance",
+      "path": "team.maintenance",
+      "range": [
+        "uniform",
+        0.2,
+        0.65
+      ]
+    },
+    {
+      "name": "interruption",
+      "path": "team.interruption",
+      "range": [
+        "uniform",
+        0,
+        0.5
+      ]
+    },
+    {
+      "name": "review_share",
+      "path": "team.review_share",
+      "range": [
+        "uniform",
+        0.15,
+        0.35
+      ]
+    },
+    {
+      "name": "junior_weight",
+      "path": "team.junior_weight",
+      "range": [
+        "uniform",
+        0.2,
+        0.7
+      ]
+    },
+    {
+      "name": "imitation",
+      "path": "response.imitation",
+      "range": [
+        "uniform",
+        0,
+        1
+      ]
+    },
+    {
+      "name": "imitation_lag",
+      "path": "response.imitation_lag",
+      "range": [
+        "integer",
+        3,
+        18
+      ]
+    },
+    {
+      "name": "rival_team_x",
+      "path": "rival_scale",
+      "range": [
+        "log",
+        1,
+        10
+      ]
+    },
+    {
+      "name": "discount",
+      "path": "team.monthly_discount",
+      "range": [
+        "uniform",
+        0.008,
+        0.025
+      ]
+    },
+    {
+      "name": "tail_months",
+      "path": "team.tail_months",
+      "range": [
+        "integer",
+        0,
+        60
+      ]
+    },
+    {
+      "name": "price_war",
+      "path": "response.price_cut",
+      "range": [
+        "uniform",
+        -0.25,
+        0.25
+      ],
+      "floor": 0
+    },
+    {
+      "name": "fiskl_multicurrency",
+      "path": "scenario.companies.fiskl.capabilities.multicurrency",
+      "range": [
+        "uniform",
+        0.6,
+        0.95
+      ]
+    },
+    {
+      "name": "fiskl_automation",
+      "path": "scenario.companies.fiskl.capabilities.automation",
+      "range": [
+        "uniform",
+        0.6,
+        0.95
+      ]
+    },
+    {
+      "name": "fiskl_collaboration",
+      "path": "scenario.companies.fiskl.capabilities.collaboration",
+      "range": [
+        "uniform",
+        0.5,
+        0.9
+      ]
+    },
+    {
+      "name": "fiskl_tax",
+      "path": "scenario.companies.fiskl.capabilities.tax",
+      "range": [
+        "uniform",
+        0.45,
+        0.85
+      ]
+    }
+  ],
+  "model": {
+    "scenario": {
+      "name": "Accounting software \u2014 controlled, synthetic comparison",
+      "notes": "All numbers and ratings are invented for experiments. Names identify example vendors only. No measured vendor rankings, current prices or financial disclosures. See docs/accounting.md.",
+      "capability_names": [
+        "automation",
+        "multicurrency",
+        "bank_feeds",
+        "collaboration",
+        "tax",
+        "invoicing",
+        "reporting"
+      ],
+      "segments": [
+        {
+          "id": "freelancers",
+          "outside": 9000,
+          "monthly_growth": 0.005,
+          "search_rate": 0.04,
+          "review_rate": 0.08,
+          "involuntary_churn": 0.004,
+          "price_reference": 40,
+          "price_sensitivity": 1.8,
+          "quality_sensitivity": 4,
+          "switching_bonus": 2.5,
+          "outside_weight": 2,
+          "preferences": {
+            "automation": 0.1,
+            "multicurrency": 0.05,
+            "bank_feeds": 0.1,
+            "collaboration": 0.05,
+            "tax": 0.1,
+            "invoicing": 0.5,
+            "reporting": 0.1
+          }
+        },
+        {
+          "id": "international_smes",
+          "outside": 9000,
+          "monthly_growth": 0.005,
+          "search_rate": 0.04,
+          "review_rate": 0.08,
+          "involuntary_churn": 0.004,
+          "price_reference": 40,
+          "price_sensitivity": 1.1,
+          "quality_sensitivity": 4,
+          "switching_bonus": 2.5,
+          "outside_weight": 2,
+          "preferences": {
+            "automation": 0.15,
+            "multicurrency": 0.4,
+            "bank_feeds": 0.15,
+            "collaboration": 0.05,
+            "tax": 0.05,
+            "invoicing": 0.1,
+            "reporting": 0.1
+          }
+        },
+        {
+          "id": "accounting_firms",
+          "outside": 9000,
+          "monthly_growth": 0.005,
+          "search_rate": 0.04,
+          "review_rate": 0.08,
+          "involuntary_churn": 0.004,
+          "price_reference": 40,
+          "price_sensitivity": 0.7,
+          "quality_sensitivity": 4,
+          "switching_bonus": 2.5,
+          "outside_weight": 2,
+          "preferences": {
+            "automation": 0.15,
+            "multicurrency": 0.05,
+            "bank_feeds": 0.1,
+            "collaboration": 0.4,
+            "tax": 0.15,
+            "invoicing": 0.05,
+            "reporting": 0.1
+          }
+        },
+        {
+          "id": "domestic_smes",
+          "outside": 9000,
+          "monthly_growth": 0.005,
+          "search_rate": 0.04,
+          "review_rate": 0.08,
+          "involuntary_churn": 0.004,
+          "price_reference": 40,
+          "price_sensitivity": 1.2,
+          "quality_sensitivity": 4,
+          "switching_bonus": 2.5,
+          "outside_weight": 2,
+          "preferences": {
+            "automation": 0.1,
+            "multicurrency": 0.0,
+            "bank_feeds": 0.2,
+            "collaboration": 0.1,
+            "tax": 0.35,
+            "invoicing": 0.05,
+            "reporting": 0.2
+          }
+        },
+        {
+          "id": "startups",
+          "outside": 9000,
+          "monthly_growth": 0.005,
+          "search_rate": 0.04,
+          "review_rate": 0.08,
+          "involuntary_churn": 0.004,
+          "price_reference": 40,
+          "price_sensitivity": 1,
+          "quality_sensitivity": 4,
+          "switching_bonus": 2.5,
+          "outside_weight": 2,
+          "preferences": {
+            "automation": 0.4,
+            "multicurrency": 0.05,
+            "bank_feeds": 0.1,
+            "collaboration": 0.05,
+            "tax": 0.05,
+            "invoicing": 0.05,
+            "reporting": 0.3
+          }
+        }
+      ],
+      "companies": [
+        {
+          "id": "fiskl",
+          "name": "Fiskl",
+          "cash": 20000000,
+          "price": 40,
+          "customers": {
+            "freelancers": 400,
+            "international_smes": 400,
+            "accounting_firms": 400,
+            "domestic_smes": 400,
+            "startups": 400
+          },
+          "awareness": {
+            "freelancers": 0.1,
+            "international_smes": 0.1,
+            "accounting_firms": 0.1,
+            "domestic_smes": 0.1,
+            "startups": 0.1
+          },
+          "fixed_cost": 44000,
+          "unit_cost": 3,
+          "marketing": 8000,
+          "rd": 12000,
+          "marketing_scale": 10000,
+          "rd_scale": 12000,
+          "capabilities": {
+            "automation": 0.8,
+            "multicurrency": 0.9,
+            "bank_feeds": 0.7,
+            "collaboration": 0.7,
+            "tax": 0.6,
+            "invoicing": 0.8,
+            "reporting": 0.7
+          }
+        },
+        {
+          "id": "quickbooks",
+          "name": "QuickBooks Online",
+          "cash": 20000000,
+          "price": 40,
+          "customers": {
+            "freelancers": 400,
+            "international_smes": 400,
+            "accounting_firms": 400,
+            "domestic_smes": 400,
+            "startups": 400
+          },
+          "awareness": {
+            "freelancers": 0.1,
+            "international_smes": 0.1,
+            "accounting_firms": 0.1,
+            "domestic_smes": 0.1,
+            "startups": 0.1
+          },
+          "fixed_cost": 44000,
+          "unit_cost": 3,
+          "marketing": 8000,
+          "rd": 12000,
+          "marketing_scale": 10000,
+          "rd_scale": 12000,
+          "capabilities": {
+            "automation": 0.7,
+            "multicurrency": 0.7,
+            "bank_feeds": 0.8,
+            "collaboration": 0.9,
+            "tax": 0.8,
+            "invoicing": 0.7,
+            "reporting": 0.8
+          }
+        },
+        {
+          "id": "xero",
+          "name": "Xero",
+          "cash": 20000000,
+          "price": 40,
+          "customers": {
+            "freelancers": 400,
+            "international_smes": 400,
+            "accounting_firms": 400,
+            "domestic_smes": 400,
+            "startups": 400
+          },
+          "awareness": {
+            "freelancers": 0.1,
+            "international_smes": 0.1,
+            "accounting_firms": 0.1,
+            "domestic_smes": 0.1,
+            "startups": 0.1
+          },
+          "fixed_cost": 44000,
+          "unit_cost": 3,
+          "marketing": 8000,
+          "rd": 12000,
+          "marketing_scale": 10000,
+          "rd_scale": 12000,
+          "capabilities": {
+            "automation": 0.7,
+            "multicurrency": 0.8,
+            "bank_feeds": 0.8,
+            "collaboration": 0.9,
+            "tax": 0.7,
+            "invoicing": 0.7,
+            "reporting": 0.8
+          }
+        },
+        {
+          "id": "sage",
+          "name": "Sage Accounting",
+          "cash": 20000000,
+          "price": 40,
+          "customers": {
+            "freelancers": 400,
+            "international_smes": 400,
+            "accounting_firms": 400,
+            "domestic_smes": 400,
+            "startups": 400
+          },
+          "awareness": {
+            "freelancers": 0.1,
+            "international_smes": 0.1,
+            "accounting_firms": 0.1,
+            "domestic_smes": 0.1,
+            "startups": 0.1
+          },
+          "fixed_cost": 44000,
+          "unit_cost": 3,
+          "marketing": 8000,
+          "rd": 12000,
+          "marketing_scale": 10000,
+          "rd_scale": 12000,
+          "capabilities": {
+            "automation": 0.7,
+            "multicurrency": 0.6,
+            "bank_feeds": 0.7,
+            "collaboration": 0.8,
+            "tax": 0.9,
+            "invoicing": 0.7,
+            "reporting": 0.8
+          }
+        }
+      ],
+      "rd_delay": 3,
+      "rd_efficiency": 0.018,
+      "market_shock": 0.35,
+      "economics": {}
+    },
+    "focal": "fiskl",
+    "payroll": {},
+    "team": {
+      "seniors": 3,
+      "juniors": 2,
+      "designers": 1,
+      "junior_weight": 0.55,
+      "maintenance": 0.3,
+      "review_share": 0.22,
+      "interruption": 0.2,
+      "release_lag": 1,
+      "monthly_discount": 0.01,
+      "tail_months": 24,
+      "referrals": 0.02,
+      "vendor_impact": {},
+      "minimum_gain": 0
+    },
+    "plans": {
+      "none": [],
+      "balanced": [
+        "practice_portal",
+        "auto_coding"
+      ],
+      "accountants": [
+        "practice_portal",
+        "bulk_migration"
+      ],
+      "automation": [
+        "auto_coding",
+        "reconciliation"
+      ],
+      "international": [
+        "foreign_currency",
+        "cross_border_tax"
+      ],
+      "acquisition": [
+        "trial_activation",
+        "import_wizard"
+      ]
+    },
+    "projects": {
+      "practice_portal": {
+        "effort": [
+          10,
+          1.5,
+          2.5
+        ],
+        "effects": {
+          "collaboration": 0.1
+        },
+        "scale": 1
+      },
+      "bulk_migration": {
+        "effort": [
+          12,
+          2,
+          2
+        ],
+        "effects": {
+          "collaboration": 0.06,
+          "bank_feeds": 0.04
+        },
+        "scale": 1
+      },
+      "auto_coding": {
+        "effort": [
+          12,
+          2.5,
+          1.5
+        ],
+        "effects": {
+          "automation": 0.09
+        },
+        "scale": 1
+      },
+      "reconciliation": {
+        "effort": [
+          11,
+          2,
+          2
+        ],
+        "effects": {
+          "automation": 0.05,
+          "bank_feeds": 0.05
+        },
+        "scale": 1
+      },
+      "foreign_currency": {
+        "effort": [
+          9,
+          1.5,
+          2
+        ],
+        "effects": {
+          "multicurrency": 0.07
+        },
+        "scale": 1
+      },
+      "cross_border_tax": {
+        "effort": [
+          13,
+          2.5,
+          1
+        ],
+        "effects": {
+          "tax": 0.08,
+          "reporting": 0.025
+        },
+        "scale": 1
+      },
+      "trial_activation": {
+        "effort": [
+          9,
+          1,
+          3
+        ],
+        "effects": {
+          "conversion": 0.055
+        },
+        "scale": 1
+      },
+      "import_wizard": {
+        "effort": [
+          11,
+          2,
+          3
+        ],
+        "effects": {
+          "conversion": 0.035,
+          "bank_feeds": 0.035
+        },
+        "scale": 1
+      }
+    },
+    "impact": {
+      "practice_portal": 1,
+      "bulk_migration": 1,
+      "auto_coding": 1,
+      "reconciliation": 1,
+      "foreign_currency": 1,
+      "cross_border_tax": 1,
+      "trial_activation": 1,
+      "import_wizard": 1
+    },
+    "rivals": {
+      "quickbooks": [
+        "auto_coding",
+        "reconciliation"
+      ],
+      "xero": [
+        "practice_portal",
+        "bulk_migration"
+      ],
+      "sage": [
+        "foreign_currency",
+        "cross_border_tax"
+      ]
+    },
+    "rival_team": {},
+    "rival_scale": 1,
+    "response": {
+      "imitation": 0,
+      "imitation_lag": 9,
+      "price_cut": 0,
+      "discount_month": 13
+    }
+  }
+}

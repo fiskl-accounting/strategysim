@@ -2,6 +2,19 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
+## Configurable experiments and uncertainty · v0.21
+
+Ask a coding agent to run [the uncertainty study](docs/uncertainty.md) or use Python 3.10+.
+
+    python3 -m examples.uncertainty scenarios/uncertainty.json --workers 4 --output runs/study
+
+> Compare five first-year roadmaps against no first-year projects across
+> 1,500 matched markets. Tell me which plan leads on average, which wins
+> most often and which assumptions could change the decision.
+
+Edit the [JSON design](scenarios/uncertainty.json) to change companies, payroll,
+projects, rivals, controls and uncertainty ranges. Use a fresh output directory.
+
 ## Five-year engineering tournaments · v0.20
 
 Give a coding agent this repository URL and ask it to read [AGENTS.md](AGENTS.md).
