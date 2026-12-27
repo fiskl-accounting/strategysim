@@ -40,3 +40,11 @@ All examples are synthetic. Report changes to pinned values in a pull request.
 
 Five [matched comparisons](../../docs/strategy.md) reuse 1,500 seeds each.
 Pass --markets 3 for a smoke run. Each folder contains all inputs and outcomes.
+
+## SupportDesk pilot benchmark
+
+    python3 benchmarks/saas/pilot.py --output runs/pilot-suite
+
+The [seven cases](../../docs/pilot.md) reuse the same market seeds to test
+sales productivity, pilot length, funding and execution risk.
+Use --markets 3 for a smoke run.
