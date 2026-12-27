@@ -144,7 +144,7 @@ class Cohort:
             self.queue = self.count
         self.exits = exits
 
-    def bill(self, month, d, f, fraction, tools, fee):
+    def bill(self, month, d, f, fraction, tools, fee, rate=None):
         p = self.partner
         first = month == self.start
         cac = (len(self.ids)*d.firm_cac if p else self.count*d.direct_cac) if first else 0
@@ -161,13 +161,16 @@ class Cohort:
         self.paying += added-early-churn
         self.new = added
         price = getattr(d, "partner_list_price", 0) if p else 0
-        revenue = self.paying*(price or d.monthly_price)*(1-d.discount if p else 1)
+        price = rate["list_price"] if rate else (price or d.monthly_price)
+        listed = self.paying*price
+        revenue = listed*(1-d.discount if p else 1)
+        delivery = self.paying*rate["unit_expense"] if rate else 0
         service = self.paying*(d.partner_service if p else d.direct_service)
         migration = trials*d.migration_cost if p else 0
         commission = revenue*d.commission if p else 0
         support = self.firms*d.firm_support
         project = f.tool_cost if tools and first and p else 0
-        net = revenue-service-migration-commission-support-fee-cac-project
+        net = revenue-delivery-service-migration-commission-support-fee-cac-project
         self.total += net
         return dict(month=month, start=self.start, channel="partner" if p else "direct",
                     reach=self.count if first else 0, firms=self.firms, exits=self.exits,
@@ -176,6 +179,8 @@ class Cohort:
                     trials=trials, activated=activated, pending=sum(self.pending), matured=matured,
                     added=added, early_loss=early, involuntary=churn*f.involuntary_share,
                     preventable=churn*(1-f.involuntary_share), paying=self.paying,
+                    list_revenue=listed, discount_value=listed-revenue, delivery=delivery,
+                    consumed=self.paying*rate["units"] if rate else 0,
                     revenue=revenue, service=service, migration=migration, commission=commission,
                     support=support, team=fee, acquisition=cac, project=project, net=net)
 

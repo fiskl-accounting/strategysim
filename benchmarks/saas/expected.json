@@ -1,9 +1,11 @@
 {
-  "scheduling": {"hold": 0, "activation": -781.47},
-  "reseller": {"hold": 0, "migration": 3506.96},
-  "agency": {"hold": 0, "activation": 343.94, "migration": -1259.03, "activation_first": -2252.73, "migration_first": -2666.70, "parallel": -3260.28},
-  "accounting": {"hold": 0, "activation": 2728.06, "migration": 2974.05, "activation_first": 1476.70, "migration_first": 1915.77, "parallel": -384.09},
-  "enterprise": {"hold": 0, "activation": 1810.46},
-  "helpdesk": "Unsupported pricing model",
-  "developer": "Unsupported pricing model"
+  "helpdesk": {"activation": 11872.8, "hold": 0.0},
+  "developer": {"activation": 1500.75, "hold": 0.0},
+  "tiered": {"activation": 610.9, "hold": 0.0},
+  "hybrid": {"activation": 1526.92, "hold": 0.0},
+  "scheduling": {"hold": 0.0, "activation": -781.47},
+  "reseller": {"migration": 3506.96, "hold": 0.0},
+  "agency": {"activation": 343.94, "hold": 0.0, "migration": -1259.03, "activation_first": -2252.73, "migration_first": -2666.7, "parallel": -3260.28},
+  "enterprise": {"activation": 1810.46, "hold": 0.0},
+  "accounting": {"migration": 2974.05, "activation": 2728.06, "migration_first": 1915.77, "activation_first": 1476.7, "hold": 0.0, "parallel": -384.09}
 }

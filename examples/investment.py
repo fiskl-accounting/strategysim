@@ -11,13 +11,14 @@ from examples.integrity import paired_interval
 from strategysim import __version__, customers
 from strategysim.__main__ import write
 from strategysim.business import PROJECT, describe, plan_labels
-from strategysim.investment import PLANS, PROJECTS, draw, simulate, validate
+from strategysim.pricing import quotes
+from strategysim.investment import BILLING, PLANS, PROJECTS, draw, simulate, validate
 
 
 def summarise(rows, horizon):
     window = rows[:horizon]
     result = {key: sum(r[key] for r in window) for key in
-              ("net", "direct", "partner", "direct_added", "partner_added", "payroll",
+              (*BILLING, "direct_units", "partner_units", "net", "direct", "partner", "direct_added", "partner_added", "payroll",
                "build_cost", "running_cost", "rival_cost", "migration_spend", "acquisition")}
     for p in PROJECTS:
         result[p+"_launch"] = next((r["month"] for r in window if r[p+"_live"]), None)
@@ -37,6 +38,7 @@ def study(spec, design, out):
     terms = business["terms"]
     labels = plan_labels(terms)
     channels = business["channels"]
+    rates = quotes(business["pricing"], channels)
     projects = [PROJECT[c] for c in channels]
     both = len(channels) == 2
     plans = list(PLANS) if both else ["hold", *projects]
@@ -51,7 +53,7 @@ def study(spec, design, out):
         sample = draw(spec, seed)
         markets = {h: {} for h in horizons}
         for plan in plans:
-            rows = list(simulate(d, f, lives, spec, sample, plan))
+            rows = list(simulate(d, f, lives, spec, sample, plan, rates))
             if i == 0:
                 ledger.extend(dict(seed=seed, plan=plan, **r) for r in rows)
             for h in horizons:
@@ -69,11 +71,11 @@ def study(spec, design, out):
         equal_spec = spec | {"projects": spec["projects"] | {"migration": equal}}
         half = sample | {"activation_lift": sample["activation_lift"]/2}
         short = replace(d, months=12)
-        migration = sum(r["net"] for r in simulate(short, f, lives, equal_spec, sample, "migration"))
-        activation = sum(r["net"] for r in simulate(short, f, lives, spec, half, "activation"))
+        migration = sum(r["net"] for r in simulate(short, f, lives, equal_spec, sample, "migration", rates))
+        activation = sum(r["net"] for r in simulate(short, f, lives, spec, half, "activation", rates))
         stress.append(dict(seed=seed, equal_effort=markets[12]["activation"]["net"]-migration,
                            half_lift=activation-markets[12]["migration"]["net"]))
-    findings = dict(version=__version__, business=business, synthetic=True, markets=count, horizons={})
+    findings = dict(monthly_quotes=rates, version=__version__, business=business, synthetic=True, markets=count, horizons={})
     pairs = []
     reach = []
     if "direct" in channels:
@@ -87,11 +89,24 @@ def study(spec, design, out):
              coverage+" Remaining inputs are assumptions. Intakes occur quarterly in year one.",
              "Gains are cumulative USD contribution relative to keeping the same team with no new releases. "
              "The later horizon follows those same cohorts without new prospects.", ""]
+    if rates:
+        lines.extend(["## Monthly pricing per paying account", "",
+                      "| Channel | Model | Units | List USD | Delivery USD |",
+                      "|---|---|---:|---:|---:|"])
+        for channel, rate in rates.items():
+            lines.append(f"| {channel} | {rate['model']} | {rate['units']:,.2f} {rate['unit']} | "
+                         f"{rate['list_price']:,.2f} | {rate['unit_expense']:,.2f} |")
+        lines.extend(["", "The mix stays fixed. List prices precede partner discounts. "
+                      "Delivery costs include all units, even included usage. Service costs are separate.",
+                      "These scenarios test product investment at fixed rates. Demand does not respond to price.", ""])
     for h, markets in samples.items():
         summary = []
         for plan in plans:
             gains = [r[plan]["gain"] for r in markets]
             summary.append(dict(plan=plan, mean_gain=mean(gains),
+                                mean_net=mean(r[plan]["net"] for r in markets),
+                                mean_revenue=mean(r[plan]["revenue"] for r in markets),
+                                mean_delivery=mean(r[plan]["delivery"] for r in markets),
                                 p10=quantiles(gains, n=10, method="inclusive")[0],
                                 ahead=sum(x > 1e-7 for x in gains),
                                 extra_payers=mean(r[plan]["paying"]-r["hold"]["paying"] for r in markets),
@@ -118,6 +133,12 @@ def study(spec, design, out):
         for r in summary:
             lines.append(f"| {labels[r['plan']]} | {r['mean_gain']:+,.0f} | {r['p10']:+,.0f} | "
                          f"{r['ahead']:,} | {r['extra_payers']:+.1f} |")
+        if rates:
+            lines.extend(["", "| Plan | Revenue USD | Delivery USD | Net contribution USD |",
+                          "|---|---:|---:|---:|"])
+            for r in summary:
+                lines.append(f"| {labels[r['plan']]} | {r['mean_revenue']:,.0f} | "
+                             f"{r['mean_delivery']:,.0f} | {r['mean_net']:+,.0f} |")
         lines.extend(["", f"{labels[comparison[0]]} minus {labels[comparison[1]]} averaged USD {head['mean_delta']:+,.0f}. "
                       f"The paired 95% interval was {head['ci_low']:+,.0f} to {head['ci_high']:+,.0f}. "
                       f"{labels[comparison[0]]} won {head['wins']:,} comparisons with {head['ties']:,} ties.",
@@ -142,7 +163,7 @@ def study(spec, design, out):
         lines.append(f"{labels['migration']} improves onboarding for {terms['partner']}, "
                      f"reducing friction and labour per attempt. Closed months are {f.blackout or 'none'}.")
     if both:
-        lines.append(f"{terms['partner'].capitalize()} have an independent list price." if d.partner_list_price
+        lines.append(f"{terms['partner'].capitalize()} have an independent list price." if rates or d.partner_list_price
                      else "Both channels use the same list price before discounts.")
         lines.append("Sequential plans build in the order shown. Parallel delivery splits capacity.")
     lines.extend(["A failed proof stops delivery. Releases take effect the following month.", "",

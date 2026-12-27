@@ -43,6 +43,8 @@ def initialise(folder, name, training_end, as_of, *, preset=None):
     if not raw.get("name"):
         raise ValueError("Supply --name or a named business preset")
     business = setup(**raw)
+    if business["pricing"] != "flat" and {"monthly_price", "partner_list_price"} & changes["deal"].keys():
+        raise ValueError("Set list rates inside pricing for non-flat models")
     design = load(ROOT/"scenarios/customers.json")
     prepare(design, business)
     for section, overrides in changes.items():
@@ -55,6 +57,8 @@ def initialise(folder, name, training_end, as_of, *, preset=None):
     if set(routes(design)) != set(business["channels"]):
         raise ValueError("Volume overrides conflict with enabled channels")
     design["ranges"] = active_ranges(design)
+    design["business"] = business.copy()
+    del design["business"]["channels"]
     spec = load(ROOT/"scenarios/investment.json")
     check(spec, design)
     folder = private_path(folder)
@@ -75,6 +79,8 @@ def initialise(folder, name, training_end, as_of, *, preset=None):
         writer.writerow(["channel","metric","target","unit","exposure"])
         for c in routes(design):
             for metric, (scope, section, key, unit, denom) in FIELDS.items():
+                if metric == "price" and business["pricing"] != "flat":
+                    continue
                 if scope in ("both",c):
                     terms = business["terms"]
                     text = denom.replace("ledgers", terms["customers"]).replace("ledger", "customer")
@@ -87,6 +93,8 @@ def review(folder, segment, output):
     folder, output = private_path(folder), private_path(output)
     profile = load(folder/"profile.json")
     results = assess(profile, folder/"observations.csv")
+    if profile.get("pricing", "flat") != "flat" and any(r["metric"] == "price" for r in results):
+        raise ValueError("Aggregate price cannot calibrate a rate card. Set unit rates and mix in profile.json")
     approved = profile["tolerance_status"] == "approved"
     design, applied = apply_results(load(folder/"customers.json"), results if approved else [], segment)
     business = setup(profile["name"], routes(design), profile.get("terms"), profile.get("pricing", "flat"))
@@ -109,6 +117,8 @@ def review(folder, segment, output):
     check(spec, design)
     targets = {section+"."+key.format(channel=c) for scope,section,key,_,_ in FIELDS.values()
                for c in channels if scope in ("both",c)}
+    if business["pricing"] != "flat":
+        targets.discard("deal.monthly_price")
     if results and not any(r["segment"] == segment for r in results):
         raise ValueError("Unknown segment")
     if profile["tolerance_status"] not in ("proposed", "approved"):

@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.24.1 are proposed priorities. Contributions should include a
+Releases after v0.25 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -102,16 +102,17 @@ separate. Whole-business forecast validation still requires external actuals.
 partner or mixed acquisition. Choose terminology, onboarding windows and
 independent list prices. Protect sparse cohorts with an exposure minimum.
 
-The [benchmark suite](benchmarks/saas/README.md) checks five supported
-profiles plus explicit rejections for unsupported seat and metered pricing.
+The initial benchmark suite covered five flat profiles and rejected seat and metered pricing.
 Disabled channels contribute zero activity and have no project choices.
 Preserve historical designs and record intentional changes to reference values.
 
 ## v0.25 — Configurable revenue
 
-Add seat, usage, tiered and hybrid pricing. Separate billing cadence, unit
-costs and channel discounts. Reconcile charges at pricing boundaries and
-convert the developer and helpdesk rejection cases into positive benchmarks.
+[Pricing](docs/pricing.md) covers monthly per-seat, usage, graduated tiers,
+volume tiers and base-plus-overage subscriptions. The [nine benchmarks](benchmarks/saas/README.md)
+include positive developer and helpdesk cases. Delivery costs, discounts and
+commissions reconcile separately. Annual cash timing and price-dependent
+demand remain open extensions.
 
 ## v0.26 — Customer expansion and retention
 

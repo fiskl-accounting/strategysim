@@ -1,1 +1,33 @@
-{"name": "SupportDesk", "channels": ["direct"], "pricing": "per_seat"}
+{
+  "name": "SupportDesk",
+  "channels": [
+    "direct"
+  ],
+  "terms": {
+    "direct": "trial teams",
+    "customers": "teams",
+    "activation": "First ticket setup"
+  },
+  "pricing": {
+    "direct": {
+      "model": "per_seat",
+      "mix": [
+        [
+          3,
+          0.5
+        ],
+        [
+          8,
+          0.35
+        ],
+        [
+          20,
+          0.15
+        ]
+      ],
+      "unit_price": 18,
+      "unit_cost": 3,
+      "unit": "seats"
+    }
+  }
+}

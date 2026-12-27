@@ -11,9 +11,11 @@
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
 
 Start new SaaS studies with the billing model, active channels and choice to
-compare. Read docs/saas.md and choose the closest benchmark. Reject unsupported
+compare. Read docs/pricing.md and docs/saas.md and choose the closest benchmark. Reject unsupported
 economics explicitly. Never invent a partner channel, convert seats to flat
 subscriptions silently or present a renamed activation project as retention.
+Report unit costs separately from per-account service. Keep the account mix fixed
+when comparing rate cards. Do not infer price elasticity from these runs.
 Use --channels direct for self-service and --channels partner for resellers.
 Keep audit.json with the report. Distinguish synthetic benchmarks from evidence.
 

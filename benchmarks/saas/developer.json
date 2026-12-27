@@ -1,1 +1,33 @@
-{"name": "UsageAPI", "channels": ["direct"], "pricing": "usage"}
+{
+  "name": "UsageAPI",
+  "channels": [
+    "direct"
+  ],
+  "terms": {
+    "direct": "trial projects",
+    "customers": "projects",
+    "activation": "First successful API call"
+  },
+  "pricing": {
+    "direct": {
+      "model": "usage",
+      "mix": [
+        [
+          20,
+          0.5
+        ],
+        [
+          120,
+          0.4
+        ],
+        [
+          500,
+          0.1
+        ]
+      ],
+      "unit_price": 0.5,
+      "unit_cost": 0.22,
+      "unit": "thousand calls"
+    }
+  }
+}

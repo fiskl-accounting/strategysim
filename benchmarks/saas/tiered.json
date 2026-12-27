@@ -1,0 +1,47 @@
+{
+  "name": "UsageAPI tiered",
+  "channels": [
+    "direct"
+  ],
+  "terms": {
+    "direct": "trial projects",
+    "customers": "projects",
+    "activation": "First successful API call"
+  },
+  "pricing": {
+    "direct": {
+      "model": "tiered",
+      "mix": [
+        [
+          20,
+          0.5
+        ],
+        [
+          120,
+          0.4
+        ],
+        [
+          500,
+          0.1
+        ]
+      ],
+      "unit_cost": 0.22,
+      "mode": "graduated",
+      "tiers": [
+        [
+          100,
+          0.5
+        ],
+        [
+          300,
+          0.4
+        ],
+        [
+          null,
+          0.3
+        ]
+      ],
+      "unit": "thousand calls"
+    }
+  }
+}
