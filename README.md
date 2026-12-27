@@ -1,5 +1,16 @@
 # StrategySim
 
+## AI CEO tournament · v0.18
+
+Ask a coding agent to run [the shared-market boardroom](docs/boardroom.md).
+
+> Run Fiskl against three independent simulated CEOs for four quarters. Keep
+> each briefing private, compare product roadmaps and customer switches, then
+> rotate the decisions to test how starting products affected the result.
+
+The file-based workflow needs Python 3.10+ and a host that can coordinate
+independent agents. A separate offline scripted benchmark works without AI.
+
 ## Multi-market strategy and research memory · v0.17
 
 Ask your agent to read [AGENTS.md](AGENTS.md) and try this question
@@ -67,10 +78,10 @@ does not model arbitrary business decisions or invoke competing AI CEOs.
 If an agent has only a GitHub file connector, retrieve these files at the same ref
 into an empty directory, preserving paths. The list is sufficient for offline research.
 
-- AGENTS.md, docs/resilience.md, docs/calibration.md, docs/portfolio.md
-- examples/{research,holdout,studio,studio_html,calibrate,portfolio}.py
-- scenarios/{distribution,growth}.json
-- strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation,portfolio}.py
+- AGENTS.md, docs/resilience.md, docs/calibration.md, docs/portfolio.md, docs/boardroom.md
+- examples/{research,holdout,studio,studio_html,calibrate,portfolio,boardroom}.py
+- scenarios/{distribution,growth,accounting}.json
+- strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation,portfolio,tournament}.py
 
 ## Simulation engine
 
