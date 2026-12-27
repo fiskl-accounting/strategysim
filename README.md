@@ -1,5 +1,16 @@
 # StrategySim
 
+## Five-year engineering tournaments · v0.19
+
+Give a coding agent this repository URL and ask it to read [AGENTS.md](AGENTS.md).
+
+> Which engineering roadmap should Fiskl start over the next 12 months?
+> Run 200 matched five-year markets. Compare delivery risk, profit and terminal
+> value. Challenge the assumptions and give me a decision I can revisit in six months.
+
+[Study design, CLI and interactive five-year mode](docs/engineering.md). No model
+credentials needed for the controlled study.
+
 ## AI CEO tournament · v0.18
 
 Ask a coding agent to run [the shared-market boardroom](docs/boardroom.md).
@@ -78,10 +89,10 @@ does not model arbitrary business decisions or invoke competing AI CEOs.
 If an agent has only a GitHub file connector, retrieve these files at the same ref
 into an empty directory, preserving paths. The list is sufficient for offline research.
 
-- AGENTS.md, docs/resilience.md, docs/calibration.md, docs/portfolio.md, docs/boardroom.md
-- examples/{research,holdout,studio,studio_html,calibrate,portfolio,boardroom}.py
+- AGENTS.md, docs/resilience.md, docs/calibration.md, docs/portfolio.md, docs/boardroom.md, docs/engineering.md
+- examples/{research,holdout,studio,studio_html,calibrate,portfolio,boardroom,engineering}.py
 - scenarios/{distribution,growth,accounting}.json
-- strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation,portfolio,tournament}.py
+- strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation,portfolio,tournament,engineering}.py
 
 ## Simulation engine
 

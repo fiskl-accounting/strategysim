@@ -7,7 +7,7 @@ from pathlib import Path
 from random import Random
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from strategysim import __version__, quarterly, tournament, providers
+from strategysim import __version__, quarterly, tournament, providers, engineering
 from strategysim.__main__ import write
 from strategysim.engine import Engine, Scenario
 
@@ -27,6 +27,15 @@ summing to one, empty if no rd), targeting (marketing segment shares summing to 
 and rationale (1–500 character public decision summary). Decisions bind for three months."""
 
 
+LONG_RULES = """Maximise the present value of 60 monthly profits plus 24 months of continuation
+at the final price with normal marketing and payroll, discounted at 1% monthly.
+Survival ranks ahead of failure. Monthly R&D above $12,000 cannot increase throughput.
+Three seniors, two juniors and one designer can complete about one capability milestone
+per six fully funded months. Each adds .065 to the capability after QA. Partial progress
+persists when priorities change. Incomplete milestones receive no sale credit.
+"""
+
+
 def dump(path, value):
     path.write_text(json.dumps(value, indent=2, allow_nan=False)+"\n", encoding="utf-8")
 
@@ -35,15 +44,19 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def start(root, quarters=4, seed=18001, mode="external"):
+def start(root, quarters=4, seed=18001, mode="external", five_year=False):
+    if five_year:
+        quarters = 20
     if type(quarters) is not int or not 1 <= quarters <= 20 or type(seed) is not int:
         raise ValueError("Use 1–20 quarters and an integer seed")
     raw = read(ROOT/"scenarios/accounting.json")
     raw["companies"] = [c for c in raw["companies"] if c["id"] in SEATS]
     raw["economics"] = {}
     raw["market_shock"] = .35
+    if five_year:
+        raw.update(rd_efficiency=0, rd_delay=1)
     root.mkdir(parents=True, exist_ok=False)
-    dump(root/"match.json", dict(version=__version__, mode=mode, scenario=raw, seed=seed, quarters=quarters))
+    dump(root/"match.json", dict(version=__version__, mode=mode, five_year=five_year, scenario=raw, seed=seed, quarters=quarters))
     dump(root/"decisions.json", [])
     return advance(root, prepare=True)
 
@@ -61,6 +74,10 @@ def packet(engine, company, config, log, months):
                 own_mrr=engine.mrr(company), past_plans=[x[company] for x in log],
                 last_quarter=[{k: row[k] for k in ("month", "profit", "mrr", "acquired", "lost", "customers")}
                               for row in months if row["company"] == company][-3:])
+    if config.get("five_year"):
+        view.update(scoring="value", progress=engine.delivery[company].progress.copy(),
+                    instructions=LONG_RULES + RULES[RULES.index("Set monthly"):].replace(
+                        "Remaining investment releases after", "Completed milestones release after"))
     return view
 
 
@@ -68,6 +85,8 @@ def play(config, log):
     if tuple(c["id"] for c in config["scenario"]["companies"]) != SEATS:
         raise ValueError("Expected four standard seats")
     engine = Engine(Scenario.from_dict(config["scenario"]), config["seed"])
+    if config.get("five_year"):
+        engine.delivery = {i: engineering.Delivery(config["seed"], i) for i in engine.companies}
     game = quarterly.Quarterly(engine, {}, replay=log)
     months, flows, products, markets, segments = [], [], [], [], []
     if len(log) > config["quarters"]:
@@ -75,6 +94,10 @@ def play(config, log):
     for _ in range(3*len(log)):
         plans = game.decide()
         company, market, flow = engine.step(plans)
+        if config.get("five_year"):
+            for seat, decision in plans.items():
+                if engine.state[seat].active:
+                    engine.delivery[seat].fund(engine, seat, decision)
         months.extend(company)
         markets.extend(market)
         flows.extend(flow)
@@ -93,7 +116,7 @@ def advance(root, *, prepare=False, scripted=False):
     while True:
         quarter = len(log)+1
         if quarter > config["quarters"] or not engine.baseline_decisions():
-            return finish(root, config, log, ledgers)
+            return finish(root, config, log, ledgers, engine)
         plans = {}
         for company in engine.baseline_decisions():
             directory = root/company
@@ -119,7 +142,9 @@ def advance(root, *, prepare=False, scripted=False):
         prepare = not scripted
 
 
-def finish(root, config, log, ledgers):
+def finish(root, config, log, ledgers, engine):
+    if config.get("five_year"):
+        return value_report(root, config, log, ledgers, engine)
     scene = Scenario.from_dict(config["scenario"])
     seats = {c.id: (c.id, quarterly.scripted) for c in scene.companies}
     scores, board, _ = tournament.match(scene, seats, config["seed"], len(log), replay=log)
@@ -136,6 +161,29 @@ def finish(root, config, log, ledgers):
     report.extend(f"| {r['company']} | {r['points']:.2f} | ${r['profit']:,.0f} | ${r['mrr']:,.0f} | {r['customers']:,.0f} |"
                   for r in scores)
     report.extend(["", tournament.board_report(board)])
+    return archive(root, ledgers, scores, report)
+
+
+def value_report(root, config, log, ledgers, engine):
+    values = engineering.continuation(engine, ledgers["months"])
+    scores = []
+    for row in engine.opening_rows():
+        seat = row["company"]
+        scores.append(dict(company=seat, survived=row["active"], mrr=row["mrr"],
+                           profit=row["cash"]-engine.companies[seat].cash, **values[seat]))
+    scores.sort(key=lambda r: (r["survived"], r["value"]), reverse=True)
+    report = ["# Five-year boardroom", "", "Simulated USD. Terminal is measured at month 60.",
+              "Total present value discounts both operating profits and continuation at 1% per month.",
+              "", "| Seat | Profit | Closing MRR | Terminal | Present value |", "|---|---:|---:|---:|---:|"]
+    for r in scores:
+        report.append(f"| {r['company']} | ${r['profit']:,.0f} | ${r['mrr']:,.0f} | ${r['terminal']:,.0f} | ${r['value']:,.0f} |")
+    report.extend(["", "## Decisions", ""])
+    for q, plans in enumerate(log, 1):
+        report.extend([f"### Quarter {q}", "", "    "+json.dumps(plans), ""])
+    return archive(root, ledgers, scores, report)
+
+
+def archive(root, ledgers, scores, report):
     (root/"report.md").write_text("\n".join(report), encoding="utf-8")
     for name, data in dict(ledgers, scores=scores).items():
         write(root/f"{name}.csv", data)
@@ -157,7 +205,14 @@ def rotate(root):
     for index, order in enumerate(permutations(SEATS)):
         lineup = {seat: (source, quarterly.scripted) for seat, source in zip(SEATS, order)}
         replay = [{seat: q[source] for seat, source in zip(SEATS, order)} for q in log]
-        scores, _, _ = tournament.match(scene, lineup, config["seed"], len(log), replay=replay)
+        if config.get("five_year"):
+            engine, ledgers = play(config, replay)
+            values = engineering.continuation(engine, ledgers["months"])
+            scores = [dict(ceo=lineup[seat][0], company=seat, points=v["value"],
+                           profit=engine.state[seat].cash-engine.companies[seat].cash)
+                      for seat, v in values.items()]
+        else:
+            scores, _, _ = tournament.match(scene, lineup, config["seed"], len(log), replay=replay)
         best = max(r["points"] for r in scores)
         for row in scores:
             rows.append(dict(assignment=index, first=int(row["points"] == best), **row))
@@ -218,6 +273,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("start", "advance", "resume", "benchmark", "rotate", "automate"))
     parser.add_argument("root", type=Path)
+    parser.add_argument("--five-year", action="store_true")
     parser.add_argument("--quarters", type=int, default=4)
     parser.add_argument("--seed", type=int, default=18001)
     parser.add_argument("--model", action="append", default=[])
@@ -229,7 +285,7 @@ def main():
         elif a.action == "rotate":
             result = rotate(a.root)
         elif a.action in ("start", "benchmark"):
-            result = start(a.root, a.quarters, a.seed, "scripted" if a.action == "benchmark" else "external")
+            result = start(a.root, a.quarters, a.seed, "scripted" if a.action == "benchmark" else "external", a.five_year)
             if a.action == "benchmark":
                 result = advance(a.root, scripted=True)
         else:

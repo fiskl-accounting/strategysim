@@ -1,5 +1,17 @@
 # Operating StrategySim
 
+## First-year engineering choices and five-year valuation (v0.19)
+
+Read [docs/engineering.md](docs/engineering.md). For a roadmap decision use
+examples.engineering from the checkout. Run the controlled comparison first.
+Distinguish named project bets against scripted rivals from interactive AI
+seats. Compare the same market seeds, including a zero-referral sensitivity
+if possible. State which inputs are hypothetical. Separate nominal five-year
+profit, discounted operating flows and terminal value. Verify the paired
+differences and delivery counts independently. Return report.md and research.zip.
+Use examples.boardroom start --five-year only for interactive CEO competition.
+Never disable TLS verification or make paid calls without explicit authorisation.
+
 ## Shared-market AI competition (v0.18)
 
 Read [docs/boardroom.md](docs/boardroom.md). When the user requests independent
