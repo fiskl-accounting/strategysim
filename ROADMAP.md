@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.23 are proposed priorities. Contributions should include a
+Releases after v0.24 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -91,9 +91,10 @@ sequential and parallel delivery with equal resources.
 
 ## v0.24 — Calibration and validation
 
-Guide private cohort imports, acquisition cost calibration and held-out forecasts.
-Track dates, units and evidence for parameters. Compare errors by segment and
-channel against agreed tolerances without exposing customer data.
+[Private profiles](docs/profile.md) import aggregate cohorts and acquisition
+costs. Review dated evidence and chronological holdout errors by segment
+and channel before applying approved inputs. Engineering estimates remain
+separate. Whole-business forecast validation still requires external actuals.
 
 ## v0.25 — Value of information
 
