@@ -14,6 +14,7 @@ from .engine import finite
 
 @dataclass(frozen=True)
 class Deal:
+    optional_counts = ()
     months: int
     businesses: int
     firms: int
@@ -40,8 +41,8 @@ class Deal:
         rates = ("discount", "commission", "direct_churn", "partner_churn", "firm_exit", "uptake")
         for key, value in vars(self).items():
             if key in counts:
-                if type(value) is not int or value < 1:
-                    raise ValueError(f"{key} must be a positive integer")
+                if type(value) is not int or value < (0 if key in self.optional_counts else 1):
+                    raise ValueError(f"Invalid count for {key}")
             else:
                 finite(value, key, maximum=1 if key in rates else float("inf"))
         if self.monthly_price == 0:

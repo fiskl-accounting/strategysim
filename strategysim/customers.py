@@ -3,9 +3,24 @@ from dataclasses import dataclass
 from random import Random
 
 from .distribution import Deal
+from .business import active_ranges, describe
 from .engine import finite
 
 PLANS = ("direct", "accountant", "hybrid", "assisted", "tooling", "hybrid_tools", "adaptive")
+
+
+@dataclass(frozen=True)
+class ChannelDeal(Deal):
+    optional_counts = ("businesses", "firms", "clients_per_firm")
+    # Zero preserves the shared list price of old studies.
+    partner_list_price: float = 0
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.firms and not self.clients_per_firm:
+            raise ValueError("Active partners require customers per partner")
+        if not self.businesses and not self.firms:
+            raise ValueError("Enable at least one channel")
 
 
 @dataclass(frozen=True)
@@ -40,9 +55,14 @@ class Funnel:
 
 
 def validate(design, *, fixed_reach=True):
-    if set(design) != {"deal", "funnel", "budget", "markets", "seed", "ranges"}:
+    if set(design)-{"business"} != {"deal", "funnel", "budget", "markets", "seed", "ranges"}:
         raise ValueError("Unexpected or missing design fields")
-    d, f = Deal(**design["deal"]), Funnel(**design["funnel"])
+    if fixed_reach and ("business" in design or "partner_list_price" in design["deal"]):
+        raise ValueError("Use examples.investment for business profiles")
+    factory = Deal if fixed_reach else ChannelDeal
+    d, f = factory(**design["deal"]), Funnel(**design["funnel"])
+    if not fixed_reach:
+        describe(design)
     if fixed_reach and d.businesses != d.firms*d.clients_per_firm:
         raise ValueError("Match potential reach across routes")
     if d.direct_investment or d.portal_investment:
@@ -82,10 +102,10 @@ def market(design, index):
     rng = Random(seed)
     deal, funnel = design["deal"].copy(), design["funnel"].copy()
     draws = {}
-    for k, bounds in sorted(design["ranges"].items()):
+    for k, bounds in sorted(active_ranges(design).items()):
         draws[k] = (rng.randint if k == "slots" else rng.uniform)(*bounds)
         (deal if k in deal else funnel)[k] = draws[k]
-    d = Deal(**deal)
+    d = ChannelDeal(**deal)
     # Same practice IDs see the same sequence of shocks by tenure across policies.
     shocks = Random(f"practice/{seed}")
     lives = [next((age for age in range(1, d.months) if shocks.random() < d.firm_exit),
@@ -140,7 +160,8 @@ class Cohort:
         churn = (self.paying-early)*(d.partner_churn if p else d.direct_churn)
         self.paying += added-early-churn
         self.new = added
-        revenue = self.paying*d.monthly_price*(1-d.discount if p else 1)
+        price = getattr(d, "partner_list_price", 0) if p else 0
+        revenue = self.paying*(price or d.monthly_price)*(1-d.discount if p else 1)
         service = self.paying*(d.partner_service if p else d.direct_service)
         migration = trials*d.migration_cost if p else 0
         commission = revenue*d.commission if p else 0

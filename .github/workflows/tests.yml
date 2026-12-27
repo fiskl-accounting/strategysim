@@ -23,3 +23,5 @@ jobs:
           cd "$RUNNER_TEMP"
           python -m examples.engineering run --markets 2 --output installed-study
           python -m examples.uncertainty "$GITHUB_WORKSPACE/scenarios/uncertainty.json" --markets 2 --check --json
+          python -m examples.profile init demo --business "$GITHUB_WORKSPACE/benchmarks/saas/scheduling.json" --training-end 2026-06-30 --as-of 2026-12-27
+          python -m examples.profile run demo --segment small --markets 3 --output demo-study

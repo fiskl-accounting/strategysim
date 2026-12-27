@@ -10,6 +10,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from examples.integrity import paired_interval
 from strategysim import __version__, customers
 from strategysim.__main__ import write
+from strategysim.business import PROJECT, describe, plan_labels
 from strategysim.investment import PLANS, PROJECTS, draw, simulate, validate
 
 
@@ -32,6 +33,14 @@ def check(spec, design):
 
 def study(spec, design, out):
     check(spec, design)
+    business = describe(design)
+    terms = business["terms"]
+    labels = plan_labels(terms)
+    channels = business["channels"]
+    projects = [PROJECT[c] for c in channels]
+    both = len(channels) == 2
+    plans = list(PLANS) if both else ["hold", *projects]
+    comparison = ("activation", "migration") if both else (projects[0], "hold")
     count, start = design["markets"], design["seed"]
     horizons = (12, design["deal"]["months"])
     samples = {h: [] for h in horizons}
@@ -41,7 +50,7 @@ def study(spec, design, out):
         seed = start+i
         sample = draw(spec, seed)
         markets = {h: {} for h in horizons}
-        for plan in PLANS:
+        for plan in plans:
             rows = list(simulate(d, f, lives, spec, sample, plan))
             if i == 0:
                 ledger.extend(dict(seed=seed, plan=plan, **r) for r in rows)
@@ -52,6 +61,8 @@ def study(spec, design, out):
                 records.append(dict(seed=seed, plan=plan, horizon=h, **params, **sample, **result))
         for h in horizons:
             samples[h].append(markets[h])
+        if not both:
+            continue
         # Change one arm at a time, retaining its proof outcome and effort shock.
         target = spec["projects"]["activation"]
         equal = spec["projects"]["migration"] | {k: target[k] for k in ("proof", "build")}
@@ -62,74 +73,89 @@ def study(spec, design, out):
         activation = sum(r["net"] for r in simulate(short, f, lives, spec, half, "activation"))
         stress.append(dict(seed=seed, equal_effort=markets[12]["activation"]["net"]-migration,
                            half_lift=activation-markets[12]["migration"]["net"]))
-    findings = dict(version=__version__, synthetic=True, markets=count, horizons={})
+    findings = dict(version=__version__, business=business, synthetic=True, markets=count, horizons={})
     pairs = []
-    lines = ["# Engineering investment decision", "",
-             f"{count:,} matched synthetic markets, {design['deal']['businesses']:,} direct prospects and "
-             f"{design['deal']['firms']} practices. Each route receives four quarterly intakes in year one.",
+    reach = []
+    if "direct" in channels:
+        reach.append(f"{d.businesses:,} {terms['direct']}")
+    if "partner" in channels:
+        reach.append(f"{d.firms:,} {terms['partner']} with {d.clients_per_firm:,} potential {terms['customers']} each")
+    coverage = (f"{business['applied']} of {business['targets']} customer inputs applied from approved evidence."
+                if "applied" in business else "No profile evidence supplied.")
+    lines = [f"# {business['name']} investment decision", "",
+             f"{count:,} matched simulated markets. " + " and ".join(reach) + ".",
+             coverage+" Remaining inputs are assumptions. Intakes occur quarterly in year one.",
              "Gains are cumulative USD contribution relative to keeping the same team with no new releases. "
              "The later horizon follows those same cohorts without new prospects.", ""]
     for h, markets in samples.items():
         summary = []
-        for plan in PLANS:
+        for plan in plans:
             gains = [r[plan]["gain"] for r in markets]
             summary.append(dict(plan=plan, mean_gain=mean(gains),
                                 p10=quantiles(gains, n=10, method="inclusive")[0],
                                 ahead=sum(x > 1e-7 for x in gains),
                                 extra_payers=mean(r[plan]["paying"]-r["hold"]["paying"] for r in markets),
                                 **{p+"_live": sum(r[plan][p+"_launch"] is not None for r in markets)
-                                   for p in PROJECTS}))
+                                   for p in projects}))
         summary.sort(key=lambda x: -x["mean_gain"])
-        for a, b in combinations(PLANS, 2):
+        for a, b in combinations(plans if both else comparison, 2):
             gains = [r[a]["gain"]-r[b]["gain"] for r in markets]
             pairs.append(dict(horizon=h, plan=a, comparator=b, mean_delta=mean(gains),
                               wins=sum(x>1e-7 for x in gains), ties=sum(abs(x)<=1e-7 for x in gains),
                               **paired_interval(gains, spec["materiality"], False)))
-        head = next(p for p in pairs if p["horizon"] == h and p["plan"] == "activation"
-                    and p["comparator"] == "migration")
-        gross = mean(r["activation"]["direct"]-r["hold"]["direct"] for r in markets)
-        # Direct arrivals scale linearly. Neither the practice queue nor delivery changes.
-        threshold = (d.businesses*(gross-head["mean_delta"])/gross if gross > 1e-7 else None)
+        head = next(p for p in pairs if p["horizon"] == h
+                    and (p["plan"], p["comparator"]) == comparison)
+        threshold = None
+        if both:
+            gross = mean(r["activation"]["direct"]-r["hold"]["direct"] for r in markets)
+            if gross > 1e-7:
+                threshold = d.businesses*(gross-head["mean_delta"])/gross
         findings["horizons"][h] = dict(summary=summary, head_to_head=head,
                                        approximate_direct_volume_to_match=threshold)
         lines.extend([f"## Month {h}", "",
-                      "| Plan | Mean gain | P10 | Ahead of hold | Extra retained |",
+                      f"| Plan | Mean gain | P10 | Ahead of control | Extra retained {terms['customers']} |",
                       "|---|---:|---:|---:|---:|"])
         for r in summary:
-            lines.append(f"| {r['plan']} | {r['mean_gain']:+,.0f} | {r['p10']:+,.0f} | "
+            lines.append(f"| {labels[r['plan']]} | {r['mean_gain']:+,.0f} | {r['p10']:+,.0f} | "
                          f"{r['ahead']:,} | {r['extra_payers']:+.1f} |")
-        lines.extend(["", f"Activation minus migration averaged USD {head['mean_delta']:+,.0f}. "
+        lines.extend(["", f"{labels[comparison[0]]} minus {labels[comparison[1]]} averaged USD {head['mean_delta']:+,.0f}. "
                       f"The paired 95% interval was {head['ci_low']:+,.0f} to {head['ci_high']:+,.0f}. "
-                      f"Activation won {head['wins']:,} comparisons with {head['ties']:,} ties.", ""])
+                      f"{labels[comparison[0]]} won {head['wins']:,} comparisons with {head['ties']:,} ties.",
+                      f"Decision check — {head['verdict']}.", ""])
         if threshold is not None and threshold >= 0:
-            lines.extend([f"At fixed practice volume, approximately {threshold:,.0f} direct prospects "
+            lines.extend([f"With the same number of {terms['partner']}, approximately {threshold:,.0f} {terms['direct']} "
                           "would equalise average gains under these assumptions.", ""])
     findings["stress"] = {}
-    lines.extend(["## Year-one sensitivity", "",
-                  "Mean activation minus migration, changing one assumption at a time.", ""])
-    for key, label in (("equal_effort", "Give migration the same proof and build estimates as activation"),
-                       ("half_lift", "Halve the estimated direct activation improvement")):
-        diff = [r[key] for r in stress]
-        findings["stress"][key] = dict(mean_delta=mean(diff), wins=sum(x>1e-7 for x in diff),
-                                       **paired_interval(diff, spec["materiality"], False))
-        lines.append(f"- {label}. The difference becomes USD {mean(diff):+,.0f}.")
-    lines.extend(["", "## Decision limits", "",
-                  "Activation improves the fraction of direct trials that activate. Migration reduces friction, "
-                  "raises partner activation and saves migration labour, with faster ramps for newly signed firms. "
-                  "Neither route bypasses practice blackouts. Failed proofs block rollout. "
-                  "A completed build starts affecting trials the next month.",
-                  "The two sequential plans build the named project first and the other second. "
-                  "Parallel splits available engineering capacity. Hold ships neither project.", "",
+    if both:
+        lines.extend(["## Year-one sensitivity", "",
+                      f"Mean {labels['activation']} minus {labels['migration']}, changing one assumption at a time.", ""])
+        for key, label in (("equal_effort", f"Equalise proof and build estimates for {labels['migration']}"),
+                           ("half_lift", f"Halve the lift for {labels['activation']}")):
+            diff = [r[key] for r in stress]
+            findings["stress"][key] = dict(mean_delta=mean(diff), wins=sum(x>1e-7 for x in diff),
+                                           **paired_interval(diff, spec["materiality"], False))
+            lines.append(f"- {label}. The difference becomes USD {mean(diff):+,.0f}.")
+    lines.extend(["", "## Decision limits", ""])
+    if "direct" in channels:
+        lines.append(f"{labels['activation']} raises the share of {terms['direct']} who activate.")
+    if "partner" in channels:
+        lines.append(f"{labels['migration']} improves onboarding for {terms['partner']}, "
+                     f"reducing friction and labour per attempt. Closed months are {f.blackout or 'none'}.")
+    if both:
+        lines.append(f"{terms['partner'].capitalize()} have an independent list price." if d.partner_list_price
+                     else "Both channels use the same list price before discounts.")
+        lines.append("Sequential plans build in the order shown. Parallel delivery splits capacity.")
+    lines.extend(["A failed proof stops delivery. Releases take effect the following month.", "",
                   f"Materiality is USD {spec['materiality']:,.0f}. Intervals measure simulation noise, "
                   "not confidence in the assumptions. P10 is the tenth percentile of incremental gain.",
                   "The control retains the same team. Do not count existing payroll twice. "
                   "New hires and the value of displaced work need separate justification. "
                   "There is no terminal value, reinvestment or new acquisition after month 12.",
-                  "Validate actual delivery effort, trial conversion, migration labour, eligible ledgers "
-                  "and partner uptake before funding either project."])
+                  "Validate actual delivery effort, conversion and operating costs before funding development."])
     out.mkdir(parents=True, exist_ok=False)
     write(out/"markets.csv", records)
-    write(out/"stress.csv", stress)
+    if both:
+        write(out/"stress.csv", stress)
     write(out/"pairs.csv", pairs)
     write(out/"first_market.csv", ledger)
     for name, data in (("investment", spec), ("customers", design), ("findings", findings)):

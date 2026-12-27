@@ -39,6 +39,9 @@ def settings(profile):
             raise ValueError("Unknown metric or invalid tolerance")
     if type(profile["min_months"]) is not int or profile["min_months"] < 1:
         raise ValueError("Invalid minimum months")
+    minimum = profile.get("min_exposure", 20)
+    if type(minimum) is not int or minimum < 1:
+        raise ValueError("Invalid minimum exposure")
     return cutoff, end
 
 
@@ -51,6 +54,8 @@ def read_observations(path, profile):
         if reader.fieldnames != HEADER:
             raise ValueError("Use the aggregate CSV header exactly")
         for i, r in enumerate(reader, 2):
+            if r.get("metric") in {"seat_expansion", "usage_revenue", "seat_contraction"}:
+                raise ValueError(f"Unsupported billing metric on row {i}. Only flat subscriptions are modelled.")
             try:
                 if None in r or any(not x for x in r.values()):
                     raise ValueError
@@ -92,11 +97,13 @@ def assess(profile, path):
         if train and test:
             error = sum(abs(n-x*value) for n, x, *_ in test)/sum(x for _, x, *_ in test)
         status = "insufficient"
-        if min(len(train), len(test)) >= profile["min_months"]:
+        held = sum(x for _, x, *_ in test)
+        if (min(len(train), len(test)) >= profile["min_months"]
+                and min(total, held) >= profile.get("min_exposure", 20)):
             status = "pass" if error <= tol else "review"
         results.append(dict(segment=segment, channel=channel, metric=metric, unit=unit,
                             target=section+"."+name.format(channel=channel), denominator=denominator,
-                            estimate=value, train_exposure=total, holdout_error=error, tolerance=tol,
+                            estimate=value, train_exposure=total, holdout_exposure=held, holdout_error=error, tolerance=tol,
                             status=status, train_months=len(train), holdout_months=len(test),
                             late_months=len(parts["late"]),
                             train_sources=sorted({r[3] for r in train}),

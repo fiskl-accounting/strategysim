@@ -1,0 +1,13 @@
+{
+  "name": "AgencySites",
+  "channels": ["direct", "partner"],
+  "terms": {
+    "direct": "self-service trials", "partner": "agencies", "customers": "sites",
+    "activation": "First site publishing", "migration": "Automated site imports"
+  },
+  "deal": {
+    "businesses": 400, "firms": 16, "clients_per_firm": 25,
+    "monthly_price": 49, "partner_list_price": 35, "discount": 0,
+    "firm_cac": 840, "uptake": 0.75, "migration_cost": 12
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "FleetOps",
+  "channels": ["partner"],
+  "terms": {"partner": "resellers", "customers": "fleet accounts", "migration": "Bulk fleet setup"},
+  "deal": {"firms": 24, "clients_per_firm": 30, "partner_list_price": 89, "commission": 0.1},
+  "funnel": {"blackout": [12], "slots": 60}
+}

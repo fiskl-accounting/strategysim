@@ -2,12 +2,20 @@
 
 | Business question | Workflow | Guide |
 |---|---|---|
+| Can this model represent my SaaS business? | examples.profile init and run | [SaaS profiles](docs/saas.md) |
 | How do we calibrate with aggregate evidence? | examples.profile | [Private profiles](docs/profile.md) |
 | Which channel improvement should engineering build? | examples.investment | [Product investment](docs/investment.md) |
 | Direct prospects or practice portfolios? | examples.customers | [Customer economics](docs/customers.md) |
 | How robust is a roadmap across uncertain assumptions? | examples.uncertainty | [Configurable studies](docs/uncertainty.md) |
 | Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
+
+Start new SaaS studies with the billing model, active channels and choice to
+compare. Read docs/saas.md and choose the closest benchmark. Reject unsupported
+economics explicitly. Never invent a partner channel, convert seats to flat
+subscriptions silently or present a renamed activation project as retention.
+Use --channels direct for self-service and --channels partner for resellers.
+Keep audit.json with the report. Distinguish synthetic benchmarks from evidence.
 
 For calibration, keep profiles and results in private/ or outside Git.
 Separate observed rates from engineering estimates and synthetic assumptions.

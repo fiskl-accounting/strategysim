@@ -1,0 +1,7 @@
+{
+  "name": "ScheduleApp",
+  "channels": ["direct"],
+  "terms": {"direct": "trial workspaces", "customers": "subscribers", "activation": "First booking setup"},
+  "deal": {"businesses": 1000, "monthly_price": 19, "direct_cac": 45},
+  "funnel": {"direct_activation": 0.6, "direct_payment": 0.5}
+}

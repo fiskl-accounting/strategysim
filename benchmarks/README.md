@@ -26,3 +26,5 @@ against the frozen file, explain the mechanism and quantify the change in the
 pull request. Update the reference only after reviewing the differences.
 Dollar tolerance is half a cent. Count tolerance is one millionth.
 The full uncertainty workflow is documented in the [research guide](../docs/uncertainty.md).
+
+[Cross-SaaS acceptance suite](saas/README.md) covers generic profiles and model boundaries.
