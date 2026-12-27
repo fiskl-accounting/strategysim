@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.22 are proposed priorities. Contributions should include a
+Releases after v0.23 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -79,8 +79,11 @@ the ranges where channel economics reverse without imposing a client threshold.
 
 ## v0.23 — Engineering and product economics
 
-Model role-based payroll, supervision, parallel queues, release upkeep, debt,
-correlated project outcomes, prerequisites and costed competitor imitation.
+The [product investment study](docs/investment.md) connects the customer
+funnel to role-based payroll, supervision, parallel queues, release upkeep,
+debt, correlated proof outcomes and budgeted imitation. This is a separate
+experiment from the five-year roadmap tournament. Its launch and cost rules
+do not change historical replays.
 
 **Acceptance test** — Hiring changes payroll, skipped upkeep accrues debt,
 and a failed prerequisite cannot unlock a complementary workflow. Compare

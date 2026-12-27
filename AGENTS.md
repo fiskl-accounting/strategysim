@@ -2,10 +2,16 @@
 
 | Business question | Workflow | Guide |
 |---|---|---|
+| Which channel improvement should engineering build? | examples.investment | [Product investment](docs/investment.md) |
 | Direct prospects or practice portfolios? | examples.customers | [Customer economics](docs/customers.md) |
 | How robust is a roadmap across uncertain assumptions? | examples.uncertainty | [Configurable studies](docs/uncertainty.md) |
 | Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
+
+For a product investment, run examples.investment with both JSON inputs and
+--check first. Compare the matched month-12 gains, stress cases and later
+cohort value. Separate fixed payroll from extra spend. Return report.md and
+research.zip. Keep signed practices distinct from individual paying clients.
 
 For channel studies, run examples.customers with --check first. Distinguish
 signed customers from prospects and compare both acquisition cost definitions.

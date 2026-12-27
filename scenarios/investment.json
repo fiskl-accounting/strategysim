@@ -1,0 +1,20 @@
+{
+  "team": {
+    "senior": 1, "junior": 1, "design": 0.25,
+    "senior_pay": 9000, "junior_pay": 4500, "design_pay": 6000,
+    "mentoring": 0.2, "junior_output": 0.65, "design_per_unit": 0.15,
+    "maintenance_share": 0.25, "base_upkeep": 0.15,
+    "release_upkeep": 0.1, "debt_drag": 0.2,
+    "build_expense_per_unit": 600, "monthly_release_cost": 75
+  },
+  "projects": {
+    "activation": {"proof": 1, "build": 2, "success": 0.85, "lift": [0.02, 0.10]},
+    "migration": {"proof": 1.5, "build": 4.5, "success": 0.85, "lift": [0.01, 0.07]}
+  },
+  "correlation": 0.35,
+  "effort_multiplier": [0.8, 1.25],
+  "migration_saving": [0.15, 0.65],
+  "extra_slots": 30,
+  "rival": {"budget": 15000, "cost_per_unit": 2000, "lag": 5, "erosion": 0.3},
+  "materiality": 1000
+}

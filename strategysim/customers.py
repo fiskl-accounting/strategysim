@@ -39,11 +39,11 @@ class Funnel:
                 finite(v, k, maximum=float("inf") if k.endswith(("fee", "cost")) else 1)
 
 
-def validate(design):
+def validate(design, *, fixed_reach=True):
     if set(design) != {"deal", "funnel", "budget", "markets", "seed", "ranges"}:
         raise ValueError("Unexpected or missing design fields")
     d, f = Deal(**design["deal"]), Funnel(**design["funnel"])
-    if d.businesses != d.firms*d.clients_per_firm:
+    if fixed_reach and d.businesses != d.firms*d.clients_per_firm:
         raise ValueError("Match potential reach across routes")
     if d.direct_investment or d.portal_investment:
         raise ValueError("Use tool_cost for project spend")
@@ -66,6 +66,8 @@ def validate(design):
             raise ValueError(f"Reversed range {key}")
     if f.trial_months >= d.months:
         raise ValueError("Allow at least one billing month")
+    if not fixed_reach:
+        return d, f
     half = d.firms//2
     hybrid = half*d.firm_cac+(d.firms-half)*d.clients_per_firm*d.direct_cac
     if d.firms < 3 or d.months < 7:
