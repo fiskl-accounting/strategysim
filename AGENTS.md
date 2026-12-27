@@ -1,5 +1,14 @@
 # Operating StrategySim
 
+## Shared-market AI competition (v0.18)
+
+Read [docs/boardroom.md](docs/boardroom.md). When the user requests independent
+AI CEOs, isolate their contexts and pass only the current seat packet. Check
+each quarter before advancing. Use no paid API calls without authorisation.
+If the host cannot provide independent agents, disclose this and distinguish
+scripts from model decisions. Return report.md and match.zip. Separate live
+rankings from counterfactual replays and flag short-horizon R&D incentives.
+
 ## Multi-market strategy and memory (v0.17)
 
 For geography, customer segments, functional budgets or competitive reactions,
