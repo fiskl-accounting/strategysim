@@ -2,6 +2,7 @@
 
 | Business question | Workflow | Guide |
 |---|---|---|
+| Which strategic investment should we fund? | examples.strategy | [Project portfolios](docs/strategy.md) |
 | Acquire accounts or expand paid seats? | examples.lifecycle | [Cohort economics](docs/lifecycle.md) |
 | Can this model represent my SaaS business? | examples.profile init and run | [SaaS profiles](docs/saas.md) |
 | How do we calibrate with aggregate evidence? | examples.profile | [Private profiles](docs/profile.md) |
@@ -10,6 +11,10 @@
 | How robust is a roadmap across uncertain assumptions? | examples.uncertainty | [Configurable studies](docs/uncertainty.md) |
 | Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
+
+For strategic investments compare each plan against hold on matched markets.
+State the funding duration, variable costs, success assumptions and reversal
+conditions. Use a new output directory and label synthetic scenarios.
 
 For lifecycle studies use examples.lifecycle with a direct rate card and a
 separate lifecycle JSON. Report gross paid signups, budget, net retained

@@ -21,3 +21,4 @@ scenarios/*
 !scenarios/customers.json
 !scenarios/investment.json
 !scenarios/lifecycle.json
+!scenarios/strategy.json

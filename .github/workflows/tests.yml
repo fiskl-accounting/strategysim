@@ -26,3 +26,4 @@ jobs:
           python -m examples.profile init demo --business "$GITHUB_WORKSPACE/benchmarks/saas/helpdesk.json" --training-end 2026-06-30 --as-of 2026-12-27
           python -m examples.profile run demo --segment small --markets 3 --output demo-study
           python -m examples.lifecycle "$GITHUB_WORKSPACE/benchmarks/saas/helpdesk.json" "$GITHUB_WORKSPACE/scenarios/lifecycle.json" --markets 3 --output lifecycle-study
+          python -m examples.strategy "$GITHUB_WORKSPACE/benchmarks/saas/helpdesk.json" "$GITHUB_WORKSPACE/scenarios/lifecycle.json" "$GITHUB_WORKSPACE/scenarios/strategy.json" --markets 3 --output strategy-study

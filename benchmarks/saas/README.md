@@ -33,3 +33,10 @@ channel isolation, sparse evidence, terminology and price coupling.
 All examples are synthetic. Report changes to pinned values in a pull request.
 
 [SupportDesk lifecycle](../../docs/lifecycle.md) compares paying account acquisition with seat expansion across four matched designs. Run python3 benchmarks/saas/lifecycle.py --output runs/lifecycle-suite.
+
+## SupportDesk strategic investment benchmark
+
+    python3 benchmarks/saas/strategy.py --output runs/portfolios
+
+Five [matched comparisons](../../docs/strategy.md) reuse 1,500 seeds each.
+Pass --markets 3 for a smoke run. Each folder contains all inputs and outcomes.

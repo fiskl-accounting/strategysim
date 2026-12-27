@@ -1,0 +1,50 @@
+{
+  "annual_budget": 312500,
+  "funded_months": 36,
+  "projects": {
+    "sales": {
+      "label": "Hire two salespeople",
+      "staff": 2,
+      "annual_pay_each": 120000,
+      "other_annual_cost": 72500,
+      "launch": 2,
+      "ramp": 4,
+      "success": 0.90,
+      "requires": [],
+      "effects": {"paid_accounts_per_rep": [8, 24]}
+    },
+    "retention": {
+      "label": "Improve retention",
+      "staff": 0,
+      "annual_pay_each": 0,
+      "other_annual_cost": 312500,
+      "launch": 3,
+      "ramp": 3,
+      "success": 0.85,
+      "requires": [],
+      "effects": {"churn_reduction": [0.10, 0.45]}
+    },
+    "assistant": {
+      "label": "Build a paid AI assistant",
+      "staff": 0,
+      "annual_pay_each": 0,
+      "other_annual_cost": 312500,
+      "launch": 6,
+      "ramp": 3,
+      "success": 0.75,
+      "requires": [],
+      "effects": {
+        "adoption": [0.10, 0.40],
+        "fee_per_unit": 6,
+        "cost_per_unit": 1.50,
+        "churn_reduction": [0, 0.10],
+        "extra_downgrade": [0, 0.006]
+      }
+    }
+  },
+  "plans": {
+    "sales": ["sales"],
+    "retention": ["retention"],
+    "assistant": ["assistant"]
+  }
+}
