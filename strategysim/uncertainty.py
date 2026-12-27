@@ -37,12 +37,16 @@ def targets(node, path):
             yield node, name
 
 
-def draw(design, index):
+def draw(design, index, boundary=None):
     model = deepcopy(design["model"])
     rng = Random(f"{design['stream']}/{index}")
     params = {}
     for item in design["inputs"]:
         value = sample(rng, item["range"])
+        if boundary is not None:
+            value = item["range"][boundary]
+            if item["range"][0] != "integer":
+                value = float(value)
         if "floor" in item:
             value = max(value, item["floor"])
         params[item["name"]] = value
@@ -56,6 +60,7 @@ def draw(design, index):
                 params[f"preference.{segment['id']}.{k}"] = factor
                 weights[k] *= factor
             total = sum(weights.values())
+            finite(total, "preference total", 1e-300)
             segment["preferences"] = {k: v/total for k, v in weights.items()}
     return model, params
 
@@ -92,15 +97,18 @@ def prepare(model, legacy):
     return scenario, cfg, rules
 
 
-def simulate(design, index):
+def simulate(design, index, *, include_years=False):
     seed = design["start"] + index
     model, params = draw(design, index)
     scenario, cfg, rules = prepare(model, design["legacy_stream"])
-    values = []
+    values, years = [], []
     for plan in cfg["plans"]:
-        rows, _ = eng.match(scenario, cfg, plan, seed, experiment=rules)
+        rows, annual = eng.match(scenario, cfg, plan, seed, experiment=rules)
         values.append(rows[rules["focal"]])
-    return dict(seed=seed, **params), values
+        if include_years:
+            years.extend(annual)
+    result = (dict(seed=seed, **params), values)
+    return (*result, years) if include_years else result
 
 
 def check_keys(obj, names, label):
@@ -109,7 +117,10 @@ def check_keys(obj, names, label):
 
 
 def validate(design):
-    check_keys(design, "version markets start stream legacy_stream baseline preferences inputs model", "design")
+    sources = design.get("provenance", {})
+    if not isinstance(sources, dict):
+        raise ValueError("Expected provenance by parameter")
+    check_keys({k: v for k, v in design.items() if k != "provenance"}, "version markets start stream legacy_stream baseline preferences inputs model", "design")
     if type(design["version"]) is not int or design["version"] != 1:
         raise ValueError("Expected design version 1")
     if type(design["markets"]) is not int or not 2 <= design["markets"] <= 10000:
@@ -181,4 +192,27 @@ def validate(design):
         if design["preferences"][1] <= 0:
             raise ValueError("Preference factors must be positive")
     prepare(model, design["legacy_stream"])
-    prepare(draw(design, 0)[0], design["legacy_stream"])
+    for name, source in sources.items():
+        if name not in names-{"seed"} and name not in ("model", "preferences"):
+            raise ValueError(f"Unknown provenance key {name}")
+        if source not in ("measured", "published", "estimated", "synthetic"):
+            raise ValueError(f"Invalid provenance for {name}")
+    # Reject domain errors before output creation or dispatch to a worker.
+    for bound in (1, 2):
+        try:
+            preflight(design, 0, bound)
+        except (ValueError, TypeError, ArithmeticError) as exc:
+            raise ValueError(f"Input boundary {bound} failed: {exc}") from exc
+    for index in range(design["markets"]):
+        try:
+            preflight(design, index)
+        except (ValueError, TypeError, ArithmeticError) as exc:
+            raise ValueError(f"Seed {design['start']+index}: {exc}") from exc
+
+
+def preflight(design, index, boundary=None):
+    model, _ = draw(design, index, boundary)
+    raw, cfg, options = prepare(model, design["legacy_stream"])
+    # Validate before and after applying the inner demand and referral draws.
+    eng.Engine(Scenario.from_dict(raw))
+    eng.market(raw, cfg, options["catalog"], design["start"]+index, design["legacy_stream"])

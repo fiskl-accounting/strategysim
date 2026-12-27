@@ -1,0 +1,6 @@
+{
+  "scenario": "uncertainty.json",
+  "market_indices": [0, 9, 99],
+  "control": "none",
+  "plans": ["balanced", "automation", "acquisition", "accountants", "international"]
+}

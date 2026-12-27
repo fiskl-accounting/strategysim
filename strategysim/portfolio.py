@@ -76,6 +76,11 @@ def validate(e):
         weights(plan["segments"], e["segments"])
 
 
+def exit_rate(churn, segment_multiplier, boost, pressure):
+    """Portfolio-only product retention assumption."""
+    return min(1, churn*segment_multiplier*(1-.35*boost)*(1+.3*pressure))
+
+
 def simulate(p, e, plan, seed):
     cells = [(r, s) for r in sorted(e["regions"]) for s in sorted(e["segments"])]
     states = {key: dict(active=0., waiting=0., acquired=0., activated=0., mrr=0.,
@@ -101,7 +106,7 @@ def simulate(p, e, plan, seed):
             reg, seg = e["regions"][r], e["segments"][s]
             managed = seg["managed"]
             churn = p["partner_churn"] if managed else p["direct_churn"]
-            loss = min(1, churn*seg["churn"]*(1-.35*boost)*(1+.3*x["pressure"]))
+            loss = exit_rate(churn, seg["churn"], boost, x["pressure"])
             x["active"] *= (1-loss)*((1-p["firm_exit"]) if managed else 1)
             target = plan["regions"][r]*plan["segments"][s]
             amount = (allocation["marketing"]+allocation["sales"])*target

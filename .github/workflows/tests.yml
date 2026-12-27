@@ -16,3 +16,10 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -m strategysim scenarios/demo.json --output runs/demo
       - run: python -m strategysim scenarios/accounting.json --policy fiskl=focus:collaboration --output runs/accounting
+      - run: python benchmarks/check.py
+      - name: Verify installed research workflows outside checkout
+        run: |
+          python -m pip install .
+          cd "$RUNNER_TEMP"
+          python -m examples.engineering run --markets 2 --output installed-study
+          python -m examples.uncertainty "$GITHUB_WORKSPACE/scenarios/uncertainty.json" --markets 2 --check --json

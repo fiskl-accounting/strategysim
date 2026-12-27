@@ -2,9 +2,12 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
-## Configurable experiments and uncertainty · v0.21
+## Start here · v0.21.1
 
-Ask a coding agent to run [the uncertainty study](docs/uncertainty.md) or use Python 3.10+.
+From a checkout with Python 3.10+, preview the study, then run it in a fresh
+folder. All bundled assumptions are synthetic. No cloud account is required.
+
+    python3 -m examples.uncertainty scenarios/uncertainty.json --check --json
 
     python3 -m examples.uncertainty scenarios/uncertainty.json --workers 4 --output runs/study
 
@@ -14,6 +17,13 @@ Ask a coding agent to run [the uncertainty study](docs/uncertainty.md) or use Py
 
 Edit the [JSON design](scenarios/uncertainty.json) to change companies, payroll,
 projects, rivals, controls and uncertainty ranges. Use a fresh output directory.
+
+Read [the guide](docs/uncertainty.md) for pairwise comparisons, annual ledgers
+and machine-readable findings. The [public benchmarks](benchmarks/README.md)
+cover engineering, distribution and economic limitations.
+
+After installing with `python3 -m pip install .`, use the built-in accounting
+example from any directory with `python3 -m examples.engineering run --markets 10 --output runs/quick`.
 
 ## Five-year engineering tournaments · v0.20
 

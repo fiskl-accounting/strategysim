@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.21 are proposed priorities. Contributions should include a
+Releases after v0.21.1 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -40,38 +40,66 @@ part of the engineering economics work.
 single rival or project, and run matched sensitivity tests without editing Python.
 Serial and parallel runs agree for every seed.
 
+## v0.21.1 — Experimental integrity and AI usability
+
+The [research benchmarks](benchmarks/README.md) preserve measured software
+behaviour from [two independent reviews](benchmarks/research/independent_reviews.md).
+
+- Preflight sampled input domains and boundary cases before launching workers.
+- Conserve practice referral budgets across destination segments.
+- Separate all-failed markets from wins. Compare every pair with uncertainty,
+  downside, survival counts and materiality.
+- Export annual vendor financial and customer flows, dropped work, launch
+  milestones, input provenance, warnings and structured findings.
+- Exercise the installed workflows and synthetic benchmarks in CI.
+
+**Acceptance test** — Reconcile every market, annual customer balance and
+profit roll-forward. Run a packaged experiment outside the checkout.
+
 ## v0.22 — Customer and distribution economics
 
-Connect trial, payment, activation and retention cohorts to the shared market.
-Include firm-owned clients, commission, migration batches, tax-season capacity,
-assisted onboarding, fully loaded costs and correlated exits.
+1. Track trial, activation, payment and early loss by channel and cohort.
+2. Link practice portfolios, client ownership, commissions, billing and exits.
+3. Add staged migrations, tax-season capacity, assisted teams and support costs.
+4. Connect engineering improvements to onboarding time, switching friction
+   and activation across channels. Test symmetric treatment of activation.
+5. Separate preventable and involuntary churn. Measure contribution and payback
+   per retained ledger. Keep uncertain effects configurable.
 
-**Acceptance test** — Compare 1,000 direct businesses with 20 practices of 50 clients.
-Delayed migrations delay billing. A firm exit removes only its attached ledgers.
-Acquisition costs reconcile to channel spend and labour.
+**Acceptance test** — Compare 1,000 direct prospects with 20 practices of
+50 potential clients each, hybrid, assisted migration, tooling and adaptive
+allocation. Give each $200,000 across at least 1,500 matched markets. Delayed
+migration must delay billing. Reconcile firm exits, labour and spend. Find
+the ranges where channel economics reverse without imposing a client threshold.
 
-## v0.23 — Product and engineering economics
+## v0.23 — Engineering and product economics
 
-Model dependencies, complementary features, minimum quality, release-specific
-upkeep, hiring and review costs, sequential and parallel delivery, AI operating
-costs, price-triggered switching and competitor imitation.
+Model role-based payroll, supervision, parallel queues, release upkeep, debt,
+correlated project outcomes, prerequisites and costed competitor imitation.
 
-**Acceptance test** — A larger team increases payroll. Unfunded maintenance builds
-debt. A price shock triggers customer review. A prerequisite gates a workflow's
-commercial benefit. Compare delivery policies with equal resources.
+**Acceptance test** — Hiring changes payroll, skipped upkeep accrues debt,
+and a failed prerequisite cannot unlock a complementary workflow. Compare
+sequential and parallel delivery with equal resources.
 
 ## v0.24 — Calibration and validation
 
-Guide private CSV imports, record the source and date of each assumption, fit on
-historical cohorts, and evaluate on an untouched period. Agree error tolerances
-before viewing validation results.
+Guide private cohort imports, acquisition cost calibration and held-out forecasts.
+Track dates, units and evidence for parameters. Compare errors by segment and
+channel against agreed tolerances without exposing customer data.
 
-**Acceptance test** — A company can reconcile actuals, inspect forecast errors by
-channel and segment, and identify unsupported assumptions without publishing data.
+## v0.25 — Value of information
+
+Test research before development, staged pilots and stopping decisions.
+Compare fixed and adaptive roadmaps after charging for research and delays.
+Vary signal accuracy and verify that unavailable outcomes stay hidden.
+
+## v0.26 — Independent AI CEO tournaments
+
+Run isolated decision makers on the integrated economics. Reconcile each
+quarter's ledger and compare against scripted controls with matched shocks,
+rotated seats and explicit inference budgets.
 
 ## Independent evaluation
 
-Repeat the same business question in fresh sessions after v0.21. Record setup
-failures, custom code required, reproducibility, unsupported claims and whether
-the agent identifies assumptions that reverse the decision. Keep private research
-and customer data outside the public repository.
+Repeat the same question in fresh sessions. Record setup failures, custom code,
+reproducibility, commercial assumptions and any unsupported conclusions.

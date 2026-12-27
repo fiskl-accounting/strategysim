@@ -1,11 +1,12 @@
 """Five-year, matched, offline engineering tournaments."""
 import argparse
 import json
+from itertools import combinations
 from pathlib import Path
 from statistics import mean, median, quantiles
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from examples import boardroom as b, integrity
+from examples import boardroom as b, integrity, decision
 from strategysim import __version__, engineering as eng
 from strategysim.__main__ import write
 
@@ -23,6 +24,7 @@ def study(out, config, markets=100, start=19001):
     b.dump(out/"config.json", config)
     opening_mrr = eng.Engine(eng.Scenario.from_dict(raw), start).mrr("fiskl")
     results, yearly, paired = [], [], []
+    matched = []
     for seed in range(start, start+markets):
         own = {}
         for name in eng.PLANS:
@@ -31,6 +33,8 @@ def study(out, config, markets=100, start=19001):
             integrity.rank(list(rows.values()))
             results.extend(rows.values())
             own[name] = rows["fiskl"]
+        matched.append({k: dict(r) for k, r in own.items()})
+        integrity.rank(list(matched[-1].values()))
         top = max(map(integrity.score, own.values()))
         ties = sum(integrity.score(r) == top for r in own.values())
         baseline = integrity.score(own["balanced"])
@@ -85,8 +89,23 @@ def study(out, config, markets=100, start=19001):
                    "This is a comparison of simulated cash flows, not a sale valuation. "
                    "Best plan compares Fiskl with its other choices. Vendor wins compare Fiskl with rivals. "
                    "Survival through month 60 takes priority. Joint best is separate from outright wins. Values tie at rounded cents. Review the assumed feature impacts and referral rates before deciding."])
+    # The standard study ranks all five plans, including the balanced reference.
+    counts = decision.outcomes(matched, list(eng.PLANS))
+    order = [r["plan"] for r in summary]
+    pairs = [decision.contrast(matched, a, b, minimum) for a, b in combinations(order, 2)]
+    write(out/"pairs.csv", pairs)
+    report += ["", f"Markets with one winner {counts['outright']}, joint first {counts['joint']}, "
+               f"no survivor {counts['all_failed']}."]
+    if counts["all_failed"] < markets:
+        report += ["", decision.describe(pairs[0])]
+    report += ["", "## Limits", ""] + ["- "+warning for warning in decision.WARNINGS]
+    b.dump(out/"findings.json", dict(schema=1, outcomes=counts, markets=markets,
+                                    comparison=pairs[0] if counts["all_failed"] < markets else None,
+                                    alternatives=summary, warnings=decision.WARNINGS,
+                                    provenance={"model": "synthetic"}, minimum_gain=minimum))
     (out/"report.md").write_text("\n".join(report)+"\n", encoding="utf-8")
     files = ["design.json", "config.json", "tournaments.csv", "yearly.csv", "paired.csv", "summary.csv", "report.md"]
+    files.extend(["pairs.csv", "findings.json"])
     b.dump(out/"manifest.json", integrity.manifest(b.ROOT, out, files))
     with ZipFile(out/"research.zip", "x", ZIP_DEFLATED) as z:
         for f in files + ["manifest.json"]:

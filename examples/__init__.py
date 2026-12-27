@@ -1,0 +1,1 @@
+"""StrategySim research entry points."""

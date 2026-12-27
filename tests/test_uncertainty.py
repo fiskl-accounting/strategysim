@@ -42,7 +42,7 @@ class ExperimentTests(unittest.TestCase):
             uncertainty.run(self.d, a)
             uncertainty.run(boardroom.read(a/"design.json"), b, 2)
             for name in ("design.json", "draws.csv", "results.csv", "summary.csv",
-                         "sensitivity.csv", "report.md", "manifest.json"):
+                         "sensitivity.csv", "yearly.csv", "pairs.csv", "findings.json", "report.md", "manifest.json"):
                 self.assertEqual((a/name).read_bytes(), (b/name).read_bytes())
             with (a/"draws.csv").open() as source:
                 fields = {r["seed"]: r for r in csv.DictReader(source)}

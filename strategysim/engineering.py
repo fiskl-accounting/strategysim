@@ -2,6 +2,7 @@
 from dataclasses import replace
 from random import Random
 
+from . import ledger
 from .engine import Decision, Engine, Scenario, finite
 
 # Each project consumes equivalent developer, senior review and design months.
@@ -66,6 +67,9 @@ class Team:
         self.catalog = catalog
         self.c = config
         self.queue = list(plan)
+        self.original = list(plan)
+        self.started = {}
+        self.completed = {}
         self.rng = Random(f"capacity/{seed}/{seat}")
         self.remaining = None
         self.pending = []
@@ -103,14 +107,28 @@ class Team:
         if not self.queue or not funded:
             return
         if self.remaining is None:
+            if not self.shared:
+                self.started[self.queue[0]] = m
             self.remaining = [12, 2, 2] if self.shared else list(self.catalog[self.queue[0]][:3])
         review = c["seniors"]*c["review_share"]
         capacity = (c["seniors"]-review+c["juniors"]*c["junior_weight"], review, c["designers"])
         residual = (need-supply*availability*funded for need, supply in zip(self.remaining, capacity))
         self.remaining = [x if x > 1e-10 else 0 for x in residual]
         if not any(self.remaining):
+            if not self.shared:
+                self.completed[self.queue[0]] = m
             self.pending.append((m+c["release_lag"], self.queue.pop(0)))
             self.remaining = None
+
+
+    def milestones(self, horizon):
+        live = {k: m for m, k in self.launches if k in self.original}
+        record = {}
+        for label, month in (("12", 12), ("60", 60), ("end", horizon)):
+            for status, dates in (("started", self.started), ("completed", self.completed), ("live", live)):
+                record[status+label] = ", ".join(k for k in self.original if dates.get(k, horizon+1) <= month)
+            record["unreleased"+label] = ", ".join(k for k in self.original if live.get(k, horizon+1) > month)
+        return record
 
 
 def funding(engine, seat, spend):
@@ -123,6 +141,32 @@ def funding(engine, seat, spend):
     return min(1., max(0., spend-due)/normal) if normal > 0 else 0.
 
 
+def market(raw, config, catalog, seed, legacy):
+    scenario = Scenario.from_dict(raw)
+    # Common shocks and segment mix within each seed, independent of the chosen plan.
+    rng = Random(seed if legacy else f"params/{seed}")
+    segments = []
+    practices = any(s.id == "accounting_firms" for s in scenario.segments)
+    weights = {}
+    for seg in scenario.segments:
+        changes = dict(outside=seg.outside*rng.uniform(.65, 1.35),
+                       quality_sensitivity=seg.quality_sensitivity*rng.uniform(.75, 1.25))
+        if practices and seg.id != "accounting_firms":
+            weights[seg.id] = rng.uniform(.5, 1.5)
+        segments.append(replace(seg, **changes))
+    if weights:
+        # Historical comparison alone preserves the former four-way denominator.
+        divisor = 4 if legacy else sum(weights.values())
+        segments = [
+            replace(seg, referral_source="accounting_firms", referral_capability="collaboration",
+                    referrals_per_account=config["referrals"]*weights[seg.id]/divisor)
+            if seg.id in weights else seg for seg in segments
+        ]
+    effects = {k: config["impact"][k]*rng.uniform(.55, 1.45) for k in catalog}
+    engine = Engine(replace(scenario, segments=tuple(segments), rd_efficiency=0), seed)
+    return scenario, effects, engine
+
+
 def match(raw, config, plan, seed, *, experiment=None):
     if experiment is None:
         validate(config)
@@ -132,20 +176,7 @@ def match(raw, config, plan, seed, *, experiment=None):
     rivals = options.get("rivals", {k: PLANS[v] for k, v in RIVALS.items()})
     copies = {}
     imitation = options.get("imitation", 0)
-    scenario = Scenario.from_dict(raw)
-    # Common shocks and segment mix within each seed, independent of the chosen plan.
-    rng = Random(seed if options.get("legacy_stream") else f"params/{seed}")
-    segments = []
-    practices = any(s.id == "accounting_firms" for s in scenario.segments)
-    for seg in scenario.segments:
-        changes = dict(outside=seg.outside*rng.uniform(.65, 1.35),
-                       quality_sensitivity=seg.quality_sensitivity*rng.uniform(.75, 1.25))
-        if practices and seg.id != "accounting_firms":
-            changes.update(referral_source="accounting_firms", referral_capability="collaboration",
-                           referrals_per_account=config["referrals"]*rng.uniform(.5, 1.5)/4)
-        segments.append(replace(seg, **changes))
-    effects = {k: config["impact"][k]*rng.uniform(.55, 1.45) for k in catalog}
-    engine = Engine(replace(scenario, segments=tuple(segments), rd_efficiency=0), seed)
+    scenario, effects, engine = market(raw, config, catalog, seed, options.get("legacy_stream"))
     teams, result, execution = {}, {}, {}
     scenario_company = dict(engine.companies)
     for seat in engine.companies:
@@ -161,6 +192,8 @@ def match(raw, config, plan, seed, *, experiment=None):
                             constrained_months=0)
     rate = config["monthly_discount"]
     yearly = []
+    book = {i: ledger.annual() for i in result}
+    opening = {i: sum(c.customers.values()) for i, c in engine.companies.items()}
     for m in range(1, 61+config["tail_months"]):
         # Reallocate marketing quarterly towards segments with a relative product advantage.
         if m % 3 == 1 and m <= 60:
@@ -197,7 +230,9 @@ def match(raw, config, plan, seed, *, experiment=None):
             if i != focal and m >= options.get("discount_month", 13):
                 price *= 1-options.get("price_cut", 0)
             commands[i] = Decision(price, budget.marketing, budget.rd, targeting=targets[i])
-        monthly, _, _ = engine.step(commands)
+        monthly, _, flows = engine.step(commands)
+        if m <= 60:
+            ledger.accumulate(book, monthly, flows)
         for row in monthly:
             i = row["company"]
             r = result[i]
@@ -222,15 +257,19 @@ def match(raw, config, plan, seed, *, experiment=None):
         if m <= 60 and m % 12 == 0:
             for i, r in result.items():
                 state = engine.state[i]
+                closing = sum(h[i] for h in engine.holdings.values())
                 yearly.append(dict(seed=seed, plan=plan, company=i, year=m//12,
                                    profit_to_date=r["profit"], mrr=engine.mrr(i) if state.active else 0,
-                                   cash=state.cash, active=state.active))
+                                   cash=state.cash, active=state.active,
+                                   opening=opening[i], closing=closing, **book[i]))
+                opening[i] = closing
+                book[i] = ledger.annual()
     for i, r in result.items():
         team = teams[i]
         r["idle_months"] = team.idle
         r["dropped"] = ", ".join(team.dropped)
-        r["unreleased"] = ", ".join(k for k in config["plans"][plan] if k not in
-                                   {project for _, project in team.launches}) if i == focal else ""
+        r.update(team.milestones(60+config["tail_months"]))
+        r["unreleased"] = r["unreleasedend"]
         r["terminal_pv"] = r["terminal"]/(1+rate)**60
         r["value"] = r["cash_pv"]+r["terminal_pv"]
         r["launches"] = ", ".join(f"M{m} {k}" for m, k in teams[i].launches)

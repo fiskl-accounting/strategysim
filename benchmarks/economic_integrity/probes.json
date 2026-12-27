@@ -1,0 +1,7 @@
+{
+  "seed": 19001,
+  "plan": "automation",
+  "maintenance": [0, 0.6],
+  "imitation": [0, 1],
+  "imitation_lag": 3
+}
