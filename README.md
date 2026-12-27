@@ -1,6 +1,8 @@
 # StrategySim
 
-## Five-year engineering tournaments · v0.19
+See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
+
+## Five-year engineering tournaments · v0.20
 
 Give a coding agent this repository URL and ask it to read [AGENTS.md](AGENTS.md).
 

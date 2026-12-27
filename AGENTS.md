@@ -1,6 +1,11 @@
 # Operating StrategySim
 
-## First-year engineering choices and five-year valuation (v0.19)
+For engineering studies, read [the roadmap](ROADMAP.md) and report survival,
+joint wins, the paired interval and the decision threshold. Flag valuation reversals
+and uncalibrated inputs. Include manifest.json with the research archive.
+Use python3 where python is unavailable.
+
+## First-year engineering choices and five-year valuation (v0.20)
 
 Read [docs/engineering.md](docs/engineering.md). For a roadmap decision use
 examples.engineering from the checkout. Run the controlled comparison first.
