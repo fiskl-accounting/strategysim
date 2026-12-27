@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.25 are proposed priorities. Contributions should include a
+Releases after v0.26 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -116,9 +116,11 @@ demand remain open extensions.
 
 ## v0.26 — Customer expansion and retention
 
-Model account and seat movements, upgrades, downgrades and net revenue
-retention. Reconcile opening recurring revenue, expansion, contraction, churn
-and closing recurring revenue without counting new business as expansion.
+The [direct lifecycle workflow](docs/lifecycle.md) tracks account churn,
+quantity upgrades and downgrades, delivery costs and retention of opening
+revenue. The SupportDesk benchmark tests acquisition against expansion with
+equal campaign spend, alternative upgrade sizes and organic growth controls.
+The earlier investment workflow retains its fixed account mix for replay.
 
 ## v0.27 — Configurable investments
 
