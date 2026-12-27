@@ -1,7 +1,7 @@
 """Conditional comparisons and descriptive sensitivity of relative roadmap value."""
 from statistics import correlation, mean
 
-from examples import integrity
+from examples import integrity, decision, boardroom
 from strategysim.__main__ import write
 
 
@@ -61,12 +61,10 @@ def summarise(out, design, data):
     write(out/"summary.csv", summary)
     sensitivity.sort(key=lambda r: -abs(r["spearman"]))
     write(out/"sensitivity.csv", sensitivity)
-    top = max(summary, key=lambda row: (-row["failures"], row["mean_gain"]))["plan"]
-    displaced = sum(m[top]["rank"] > 1 for m in by_seed)
-    lines += ["", f"**{top}** leads by fewest failures then average gain. It fell below first place "
-              f"in {displaced:,} of {n:,} markets. Control failures total "
-              f"{sum(not m[baseline]['survived'] for m in by_seed):,}.",
-              "", "## Effect of continuation", "",
+    findings, pairs = decision.findings(design, by_seed, summary, lines, minimum)
+    write(out/"pairs.csv", pairs)
+    boardroom.dump(out/"findings.json", findings)
+    lines += ["", "## Effect of continuation", "",
               "| Plan | Five-year PV change | Continuation change | Markets changing sign |",
               "|---|---:|---:|---:|"]
     for r in summary:
@@ -79,7 +77,7 @@ def summarise(out, design, data):
         top = [r for r in sensitivity if r["plan"] == p][:3]
         if top:
             lines.append(f"- **{p}** — " + ", ".join(f"{r['input']} ({r['spearman']:+.2f})" for r in top))
-    lines += ["", "The interval measures sampling error for the paired mean against the control. "
+    lines += ["", "The first table measures sampling error for the paired mean against the control. "
               "It does not compare the top two plans. Win frequencies describe the configured scenarios. "
               "Review solvency and calibration before applying results to a business."]
     (out/"report.md").write_text("\n".join(lines)+"\n", encoding="utf-8")

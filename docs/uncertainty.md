@@ -101,3 +101,49 @@ still samples market mix, feature effects, delivery interruptions and demand.
   They do not estimate causal effects or business probabilities.
 - research.zip includes inputs, outputs and a runtime and SHA-256 manifest.
   It includes any supplied private business assumptions. Review before sharing.
+
+## v0.21.1 reporting contract
+
+Use `--check --json` for a machine-readable preview or `--json` on a run to
+print findings. Design errors use exit code 2 and a JSON error on stderr in
+machine mode. Preflight checks simultaneous low and high bounds after clipping
+and multiplication, then constructs each requested market before starting
+the operating simulations. This covers the selected draws, not every possible
+combination or future cash path.
+
+Optionally add top-level `"provenance": {"model": "synthetic", "referrals": "estimated"}`.
+Labels for model, preferences and individual input names can be measured,
+published, estimated or synthetic. Unlabelled inputs default to synthetic.
+These are researcher declarations. Store supporting evidence separately.
+
+The default referral rate is now shared across eligible destination segments
+by normalising their random weights before collaboration, acceptance and
+demand limits. Earlier versions divided every weight by four. This changes
+some v0.21 results even with four destinations. Historical stream mode retains
+the earlier divisor and coupled streams. Pin v0.21 for exact replication of
+its independent-stream study.
+
+- **findings.json** schema 1 records decision warnings, provenance, thresholds,
+  delivery and market counts. Outright, joint and all-failed counts sum to the
+  number of seeds. A failed plan cannot win. The uncertainty control is excluded
+  from ranks. The standard engineering study ranks all five alternatives.
+- **pairs.csv** lists each unordered pair once. All changes equal plan minus
+  comparator in discounted USD. P10 is the inclusive tenth percentile.
+  Survival differences and joint failures are shown alongside values. If either
+  fails in any seed, review survival before interpreting the financial interval.
+  Intervals crossing zero or the chosen hurdle support no clear difference.
+  The leading pair is exploratory because the same sample selected both plans.
+- **yearly.csv** records each vendor's annual revenue, costs, marketing, R&D,
+  operating profit and end-of-year cash, MRR and status through month 60.
+  Marketing and R&D are already included in costs. Opening customers plus
+  direct additions, referrals and switch-ins minus switch-outs, involuntary
+  churn, other departures and closure losses equals closing customers. Direct
+  means market-origin additions outside referrals. It does not identify paid
+  advertising. Expected customer counts may be fractional.
+- **results.csv** records named items started, completed, live and unreleased
+  at 12, 60 and end (including continuation). Completion precedes release
+  checks. The original unreleased field aliases unreleasedend. Dropped items
+  expired before starting. Failed seats cease work, so unstarted projects
+  at failure may be unreleased without having expired.
+
+Run the [public benchmarks](../benchmarks/README.md) after engine changes.

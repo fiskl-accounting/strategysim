@@ -6,6 +6,11 @@
 | Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
 
+For v0.21.1 use findings.json, pairs.csv and yearly.csv. Report all-failed
+markets separately. Compare the leading two plans directly, state the
+materiality threshold and label assumptions. Run the [benchmarks](benchmarks/README.md)
+when changing simulation behaviour.
+
 For joint uncertainty, run the JSON design with --check first. Use the historical
 stream only for an explicit replication. Report the control, outright and shared
 wins, survival, mean gain and assumptions to measure. Give the user report.md

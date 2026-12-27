@@ -20,13 +20,12 @@ def rank(rows):
         r["joint"] = scores.count(key) > 1
 
 
-def comparison(group, minimum):
-    gains = [r["value"] for r in group]
+def paired_interval(gains, minimum, failure):
     margin = 1.96 * stdev(gains) / sqrt(len(gains))
     low, high = mean(gains)-margin, mean(gains)+margin
-    if any(r["failure_pair"] for r in group):
+    if failure:
         verdict = "Review survival before value"
-    elif len(group) < 30:
+    elif len(gains) < 30:
         verdict = "Too few markets for verdict"
     elif low > minimum:
         verdict = "Higher simulated value"
@@ -34,7 +33,12 @@ def comparison(group, minimum):
         verdict = "Lower simulated value"
     else:
         verdict = "No clear difference"
-    return dict(ci_low=low, ci_high=high, verdict=verdict,
+    return dict(ci_low=low, ci_high=high, verdict=verdict)
+
+
+def comparison(group, minimum):
+    interval = paired_interval([r["value"] for r in group], minimum, any(r["failure_pair"] for r in group))
+    return dict(**interval,
                 beats_balanced=sum(r["vs_balanced"] > 0 for r in group),
                 ties_balanced=sum(r["vs_balanced"] == 0 for r in group),
                 best_plan=sum(r["best"] for r in group),

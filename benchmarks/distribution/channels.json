@@ -1,0 +1,9 @@
+{
+  "scenario": "distribution.json",
+  "limits": "growth.json",
+  "businesses": 1000,
+  "firms": 20,
+  "clients_per_firm": 50,
+  "onboarding_slots": [30, 120],
+  "direct_share": 0.5
+}
