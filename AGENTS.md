@@ -2,11 +2,17 @@
 
 | Business question | Workflow | Guide |
 |---|---|---|
+| Direct prospects or practice portfolios? | examples.customers | [Customer economics](docs/customers.md) |
 | How robust is a roadmap across uncertain assumptions? | examples.uncertainty | [Configurable studies](docs/uncertainty.md) |
 | Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
 
-For v0.21.1 use findings.json, pairs.csv and yearly.csv. Report all-failed
+For channel studies, run examples.customers with --check first. Distinguish
+signed customers from prospects and compare both acquisition cost definitions.
+Report fixed reach, unused acquisition funds, matched outcomes and limitations.
+Return report.md and research.zip.
+
+For roadmap comparisons use findings.json, pairs.csv and yearly.csv. Report all-failed
 markets separately. Compare the leading two plans directly, state the
 materiality threshold and label assumptions. Run the [benchmarks](benchmarks/README.md)
 when changing simulation behaviour.

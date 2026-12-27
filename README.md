@@ -2,7 +2,15 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
-## Start here · v0.21.1
+## Start here · v0.22
+
+Compare [1,000 prospects with 20 accounting firms](docs/customers.md) across
+1,500 matched synthetic markets, including seasonal assistance and tooling.
+
+    python3 -m examples.customers scenarios/customers.json --check
+    python3 -m examples.customers scenarios/customers.json --output runs/customers
+
+## Engineering roadmaps
 
 From a checkout with Python 3.10+, preview the study, then run it in a fresh
 folder. All bundled assumptions are synthetic. No cloud account is required.

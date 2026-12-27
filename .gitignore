@@ -18,3 +18,4 @@ scenarios/*
 !scenarios/growth.json
 !scenarios/uncertainty.json
 !scenarios/__init__.py
+!scenarios/customers.json

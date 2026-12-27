@@ -22,7 +22,7 @@ The controlled engineering study now covers the following review findings.
 | Implausible economics went unnoticed | Show acquisition spend, exits, growth, debt and model limitations alongside each result | test_tied_study_diagnostics_and_manifest |
 
 Run the [engineering study](docs/engineering.md) and keep its manifest with the results.
-Releases after v0.21.1 are proposed priorities. Contributions should include a
+Releases after v0.22 are proposed priorities. Contributions should include a
 reproducible counterexample or a measurable acceptance test.
 
 ## v0.21 — Configurable experiments and uncertainty
@@ -57,6 +57,11 @@ behaviour from [two independent reviews](benchmarks/research/independent_reviews
 profit roll-forward. Run a packaged experiment outside the checkout.
 
 ## v0.22 — Customer and distribution economics
+
+The [fixed cohort study](docs/customers.md) implements these comparisons
+independently of the growth and competitive engines. Churn categories are
+a reporting split. Project effects are configurable assumptions. Future
+integration should estimate these mechanisms using observed cohorts.
 
 1. Track trial, activation, payment and early loss by channel and cohort.
 2. Link practice portfolios, client ownership, commissions, billing and exits.

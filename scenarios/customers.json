@@ -1,0 +1,90 @@
+{
+  "deal": {
+    "months": 36,
+    "businesses": 1000,
+    "firms": 20,
+    "clients_per_firm": 50,
+    "monthly_price": 40,
+    "direct_cac": 200,
+    "firm_cac": 2000,
+    "migration_cost": 10,
+    "direct_service": 3,
+    "partner_service": 3,
+    "firm_support": 50,
+    "discount": 0.2,
+    "commission": 0,
+    "direct_churn": 0.015,
+    "partner_churn": 0.008,
+    "firm_exit": 0.004,
+    "uptake": 0.8,
+    "migration_months": 6,
+    "portal_investment": 0,
+    "direct_investment": 0
+  },
+  "budget": 200000,
+  "seed": 42,
+  "markets": 1500,
+  "funnel": {
+    "direct_activation": 0.8,
+    "partner_activation": 0.95,
+    "direct_payment": 0.8,
+    "partner_payment": 0.95,
+    "trial_months": 1,
+    "early_loss": 0.05,
+    "involuntary_share": 0.25,
+    "friction": 0.05,
+    "blackout": [
+      1,
+      12
+    ],
+    "slots": 120,
+    "assisted_slots": 60,
+    "team_fee": 6000,
+    "tool_cost": 20000,
+    "activation_lift": 0.05,
+    "friction_reduction": 0.03,
+    "months_saved": 1
+  },
+  "ranges": {
+    "direct_activation": [
+      0.65,
+      0.95
+    ],
+    "partner_activation": [
+      0.8,
+      1
+    ],
+    "direct_payment": [
+      0.65,
+      0.95
+    ],
+    "partner_payment": [
+      0.85,
+      1
+    ],
+    "uptake": [
+      0.5,
+      1
+    ],
+    "firm_exit": [
+      0.001,
+      0.008
+    ],
+    "discount": [
+      0.1,
+      0.3
+    ],
+    "friction": [
+      0,
+      0.15
+    ],
+    "slots": [
+      60,
+      180
+    ],
+    "early_loss": [
+      0.02,
+      0.08
+    ]
+  }
+}
