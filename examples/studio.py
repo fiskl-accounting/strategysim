@@ -53,13 +53,9 @@ def label(value):
         raise ValueError("Use a printable label of 1–150 characters")
 
 
-def validate(p, e):
+def validate_profile(p):
     keys(p, profile())
-    keys(e, EXAMPLE)
     label(p["business"])
-    label(e["title"])
-    number(e["markets"], 2, 5000, True)
-    number(e["start"], 1, 10**9, True)
     for k in DEAL + LIMITS + MARKET:
         if k == "blackout":
             if not isinstance(p[k], list):
@@ -77,6 +73,14 @@ def validate(p, e):
             number(p[k], 1, 48, True)
         else:
             number(p[k], 0.01 if k in ("budget", "monthly_price") else 0, 10**10)
+
+
+def validate(p, e):
+    validate_profile(p)
+    keys(e, EXAMPLE)
+    label(e["title"])
+    number(e["markets"], 2, 5000, True)
+    number(e["start"], 1, 10**9, True)
     plans = e["strategies"]
     if not isinstance(plans, dict) or not 2 <= len(plans) <= 12:
         raise ValueError("Supply 2–12 named strategies")

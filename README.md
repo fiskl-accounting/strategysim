@@ -1,5 +1,17 @@
 # StrategySim
 
+## Multi-market strategy and research memory · v0.17
+
+Ask your agent to read [AGENTS.md](AGENTS.md) and try this question
+
+> How should we divide our budget across marketing, sales, engineering and
+> onboarding in the UK and US? Compare customer segments and check whether
+> competitors responding to our growth would change the answer.
+
+[Run the portfolio workflow](docs/portfolio.md) to compare plans on matched
+markets, explore regional results offline and revisit an earlier decision.
+
+
 ## Guided business calibration · v0.16
 
 Give a coding agent this repository URL and ask it to read [AGENTS.md](AGENTS.md).
@@ -55,10 +67,10 @@ does not model arbitrary business decisions or invoke competing AI CEOs.
 If an agent has only a GitHub file connector, retrieve these files at the same ref
 into an empty directory, preserving paths. The list is sufficient for offline research.
 
-- AGENTS.md, docs/resilience.md, docs/calibration.md
-- examples/{research,holdout,studio,studio_html,calibrate}.py
+- AGENTS.md, docs/resilience.md, docs/calibration.md, docs/portfolio.md
+- examples/{research,holdout,studio,studio_html,calibrate,portfolio}.py
 - scenarios/{distribution,growth}.json
-- strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation}.py
+- strategysim/{__init__,__main__,distribution,economics,engine,evaluation,growth,policies,product,providers,quarterly,season,valuation,portfolio}.py
 
 ## Simulation engine
 
