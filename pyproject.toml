@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "strategysim"
-version = "0.21.1"
+version = "0.22.0"
 description = "Competitive subscription-market simulation"
 requires-python = ">=3.10"
 dependencies = []
@@ -14,7 +14,7 @@ strategysim = "strategysim.__main__:main"
 packages = ["strategysim", "examples", "scenarios"]
 
 [tool.setuptools.package-data]
-scenarios = ["accounting.json", "distribution.json", "demo.json", "growth.json", "uncertainty.json"]
+scenarios = ["accounting.json", "distribution.json", "demo.json", "growth.json", "uncertainty.json", "customers.json"]
 examples = ["mixes.json", "distribution_report.html"]
 
 [project.optional-dependencies]
