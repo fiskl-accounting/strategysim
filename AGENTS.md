@@ -2,6 +2,7 @@
 
 | Business question | Workflow | Guide |
 |---|---|---|
+| Acquire accounts or expand paid seats? | examples.lifecycle | [Cohort economics](docs/lifecycle.md) |
 | Can this model represent my SaaS business? | examples.profile init and run | [SaaS profiles](docs/saas.md) |
 | How do we calibrate with aggregate evidence? | examples.profile | [Private profiles](docs/profile.md) |
 | Which channel improvement should engineering build? | examples.investment | [Product investment](docs/investment.md) |
@@ -9,6 +10,12 @@
 | How robust is a roadmap across uncertain assumptions? | examples.uncertainty | [Configurable studies](docs/uncertainty.md) |
 | Which roadmap works under standard assumptions? | examples.engineering | [Controlled comparisons](docs/engineering.md) |
 | Can independent CEOs compete? | examples.boardroom | [Interactive seats](docs/boardroom.md) |
+
+For lifecycle studies use examples.lifecycle with a direct rate card and a
+separate lifecycle JSON. Report gross paid signups, budget, net retained
+accounts, opening-cohort NRR and GRR, downside and incremental contribution.
+Test smaller upgrade steps. Separate conditional break-even from observed
+evidence. Return report.md and research.zip.
 
 Start new SaaS studies with the billing model, active channels and choice to
 compare. Read docs/pricing.md and docs/saas.md and choose the closest benchmark. Reject unsupported

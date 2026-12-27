@@ -31,3 +31,5 @@ study outputs without comparing to the 12-market reference. Compare the three
 API profiles at the same assumed usage and customer demand. The suite also checks zero-channel rejection, disabled
 channel isolation, sparse evidence, terminology and price coupling.
 All examples are synthetic. Report changes to pinned values in a pull request.
+
+[SupportDesk lifecycle](../../docs/lifecycle.md) compares paying account acquisition with seat expansion across four matched designs. Run python3 benchmarks/saas/lifecycle.py --output runs/lifecycle-suite.

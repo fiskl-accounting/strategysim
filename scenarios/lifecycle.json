@@ -1,0 +1,24 @@
+{
+  "markets": 1500,
+  "seed": 42,
+  "months": 36,
+  "campaign_months": 12,
+  "opening_accounts": 4000,
+  "new_payers": 1000,
+  "paid_cac": 312.50,
+  "service_per_account": 3,
+  "levels": [3, 8, 20, 32],
+  "churn": 0.015,
+  "early_loss": 0.05,
+  "upgrade": 0.02,
+  "downgrade": 0.015,
+  "take_up": 0.25,
+  "ranges": {
+    "churn": [0.005, 0.025],
+    "early_loss": [0.02, 0.08],
+    "upgrade": [0.01, 0.03],
+    "downgrade": [0.005, 0.025],
+    "take_up": [0.10, 0.40]
+  },
+  "materiality": 1000
+}

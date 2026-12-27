@@ -2,7 +2,19 @@
 
 See the [project roadmap](ROADMAP.md) for independent review findings and upcoming work.
 
-## Start here · v0.25
+## Start here · v0.26
+
+[Acquire 1,000 paying customers or expand existing seats?](docs/lifecycle.md)
+Run the SupportDesk example from a fresh checkout using Python 3.10+.
+It needs no cloud account, API key or additional libraries.
+
+    python3 -m examples.lifecycle benchmarks/saas/helpdesk.json scenarios/lifecycle.json --output runs/supportdesk
+
+Open runs/supportdesk/report.md for the 12- and 36-month comparison.
+Reconcile monthly movements and opening-cohort NRR using months.csv.
+The assumptions are synthetic. Use a fresh output directory.
+
+## Pricing and product investment
 
 Run a SaaS decision locally with Python 3.10+ from a fresh checkout. No API
 keys are needed. Try a self-service scheduling app with no sales partners.
